@@ -2,7 +2,6 @@
 	import { api } from '#lib/api';
 	import { auth } from '#lib/stores/auth.svelte';
 	import BulletinCard from '#lib/components/domain/BulletinCard.svelte';
-	import { downloadBlob } from '#lib/utils/format';
 	let enrollmentId = $state(0);
 	let catechumeneId = $state(0);
 	let nom = $state('');

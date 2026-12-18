@@ -1,13 +1,22 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { USE_MOCK } from '#lib/api';
 	import { syncStore } from '#lib/stores/sync.svelte';
-	import { listQueue } from '#lib/offline/queue';
-	let queue = $state<any[]>([]);
-	$effect(() => { if (typeof window !== 'undefined') void listQueue().then((q) => (queue = q)); });
+	import { listQueue, type QueueItem } from '#lib/offline/queue';
+
+	const allowed = import.meta.env.DEV || import.meta.env.VITE_USE_MOCK === 'true';
+	let queue = $state<QueueItem[]>([]);
+
+	$effect(() => {
+		if (!allowed) {
+			void goto('/login', { replaceState: true });
+			return;
+		}
+		void listQueue().then((q) => (queue = q));
+	});
 </script>
-{#if import.meta.env.PROD}
-	<p class="page">Page indisponible en production.</p>
-{:else}
+
+{#if allowed}
 	<div class="page space-y-3">
 		<h1 class="font-serif text-2xl">Debug</h1>
 		<p>Mode : {USE_MOCK ? 'mock' : 'réel'}</p>

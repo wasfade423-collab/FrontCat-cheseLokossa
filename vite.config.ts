@@ -52,7 +52,7 @@ export default defineConfig({
 				},
 				generateSW: {
 					globStrict: false,
-					globPatterns: ['client/**/*.{js,css,ico,png,svg,webp,woff,woff2}', 'prerendered/**/*.{html,json}'],
+					globPatterns: ['client/**/*.{js,css,ico,png,svg,webp,woff,woff2}'],
 					navigateFallback: '/index.html',
 					runtimeCaching: [
 						{

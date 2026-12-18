@@ -6,7 +6,7 @@
 	let rows = $state<any[]>([]);
 	async function load() {
 		const enrs = await api.getEnrollments({ year_id: 2, q: auth.user?.identifiant });
-		const mine = enrs.data.find((e) => e.catechumene.identifiant === auth.user?.identifiant) || enrs.data[0];
+		const mine = enrs.data.find((e) => e.catechumene.identifiant === auth.user?.identifiant);
 		if (!mine) return;
 		rows = await api.getAttendances(mine.id);
 	}
