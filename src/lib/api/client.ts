@@ -1,0 +1,155 @@
+import type { ApiError } from './types';
+
+export class ApiClientError extends Error {
+	readonly status: number;
+	readonly errors?: Record<string, string[]>;
+
+	constructor(status: number, message: string, errors?: Record<string, string[]>) {
+		super(message);
+		this.name = 'ApiClientError';
+		this.status = status;
+		this.errors = errors;
+	}
+}
+
+type TokenGetter = () => string | null | undefined;
+type UnauthorizedHandler = () => void;
+
+let getToken: TokenGetter = () => null;
+let onUnauthorized: UnauthorizedHandler | null = null;
+
+export function setTokenGetter(fn: TokenGetter): void {
+	getToken = fn;
+}
+
+export function setUnauthorizedHandler(fn: UnauthorizedHandler | null): void {
+	onUnauthorized = fn;
+}
+
+/** Alias pratique pour le store auth. */
+export function configureClient(opts: {
+	getToken: TokenGetter;
+	onUnauthorized?: UnauthorizedHandler;
+}): void {
+	getToken = opts.getToken;
+	onUnauthorized = opts.onUnauthorized ?? null;
+}
+
+function baseUrl(): string {
+	const url = import.meta.env.VITE_API_URL as string | undefined;
+	if (!url) {
+		throw new ApiClientError(500, 'VITE_API_URL non configurée');
+	}
+	return url.replace(/\/$/, '');
+}
+
+function buildUrl(
+	path: string,
+	query?: Record<string, string | number | boolean | undefined | null>
+): string {
+	const clean = path.startsWith('/') ? path : `/${path}`;
+	const url = new URL(`${baseUrl()}${clean}`);
+	if (query) {
+		for (const [key, value] of Object.entries(query)) {
+			if (value === undefined || value === null || value === '') continue;
+			url.searchParams.set(key, String(value));
+		}
+	}
+	return url.toString();
+}
+
+async function parseError(res: Response): Promise<ApiClientError> {
+	let message = res.statusText || `Erreur HTTP ${res.status}`;
+	let errors: Record<string, string[]> | undefined;
+
+	try {
+		const body = (await res.json()) as ApiError & { error?: string };
+		if (body.message) message = body.message;
+		else if (body.error) message = body.error;
+		if (body.errors) errors = body.errors;
+	} catch {
+		/* corps non JSON */
+	}
+
+	if (res.status === 401) {
+		message = message || 'Non authentifié';
+		onUnauthorized?.();
+	} else if (res.status === 403) {
+		message = message || 'Accès refusé';
+	} else if (res.status === 422) {
+		message = message || 'Données invalides';
+	} else if (res.status >= 500) {
+		message = message || 'Erreur serveur. Réessayez plus tard.';
+	}
+
+	return new ApiClientError(res.status, message, errors);
+}
+
+export type RequestOptions = {
+	method?: string;
+	body?: unknown;
+	query?: Record<string, string | number | boolean | undefined | null>;
+	headers?: Record<string, string>;
+	raw?: boolean;
+};
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+	const { method = 'GET', body, query, headers = {}, raw = false } = options;
+	const token = getToken();
+
+	const reqHeaders: Record<string, string> = {
+		Accept: 'application/json',
+		...headers
+	};
+
+	if (token) {
+		reqHeaders.Authorization = `Bearer ${token}`;
+	}
+
+	let payload: BodyInit | undefined;
+	if (body !== undefined && body !== null) {
+		if (body instanceof FormData || body instanceof Blob) {
+			payload = body;
+		} else {
+			reqHeaders['Content-Type'] = 'application/json';
+			payload = JSON.stringify(body);
+		}
+	}
+
+	const res = await fetch(buildUrl(path, query), {
+		method,
+		headers: reqHeaders,
+		body: payload
+	});
+
+	if (!res.ok) {
+		throw await parseError(res);
+	}
+
+	if (raw) {
+		return res as unknown as T;
+	}
+
+	if (res.status === 204) {
+		return undefined as T;
+	}
+
+	const contentType = res.headers.get('Content-Type') ?? '';
+	if (contentType.includes('application/json')) {
+		return (await res.json()) as T;
+	}
+
+	return undefined as T;
+}
+
+export async function apiRequestBlob(
+	path: string,
+	options: Omit<RequestOptions, 'raw'> = {}
+): Promise<Blob> {
+	const res = await apiRequest<Response>(path, { ...options, raw: true });
+	return res.blob();
+}
+
+/** Alias compat. */
+export const apiFetch = apiRequest;
+export const apiBlob = apiRequestBlob;

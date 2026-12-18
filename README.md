@@ -1,0 +1,54 @@
+# Catéchèse Paroissiale — Front PWA
+
+Application SvelteKit (SPA + PWA) pour la gestion de la catéchèse paroissiale. Fonctionne en **mode démo** (données simulées) ou branchée sur une API Laravel.
+
+## Démarrage
+
+```bash
+npm i
+npm run dev
+```
+
+Autres commandes :
+
+```bash
+npm run build
+npm run preview
+```
+
+Node.js ≥ 20 recommandé.
+
+## Variables d'environnement
+
+Copier `.env.example` vers `.env` :
+
+```
+VITE_API_URL=http://localhost:8000/api/v1
+VITE_USE_MOCK=true
+VITE_APP_NAME=Catéchèse Paroissiale
+```
+
+- `VITE_USE_MOCK=true` → données simulées (démo client, sans back)
+- `VITE_USE_MOCK=false` → appels HTTP vers `VITE_API_URL`
+
+## Comptes de démo
+
+Mot de passe commun : `Demo1234`
+
+| Rôle | Identifiant |
+|---|---|
+| Curé | `cure` |
+| Directeur | `directeur` |
+| Catéchiste (N3 Paroisse) | `catechiste1` |
+| Catéchiste (Sainte-Anne) | `catechiste2` |
+| Responsable local | `responsable1` |
+| Catéchumène | `kt001` |
+| Admin | `admin` |
+
+## Côté Laravel (API réelle)
+
+Autoriser CORS pour `http://localhost:5173` et `http://localhost:4173`, avec les en-têtes `Authorization`, `Content-Type`, `Accept`, `X-Requested-With`.
+
+## Stack
+
+SvelteKit + TypeScript (SPA `adapter-static`) · Tailwind CSS · `@vite-pwa/sveltekit` · `idb-keyval` · `@lucide/svelte`

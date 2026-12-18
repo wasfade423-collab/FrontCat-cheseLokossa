@@ -1,0 +1,54 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import type { HTMLButtonAttributes } from 'svelte/elements';
+
+	type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'accent';
+
+	interface Props extends Omit<HTMLButtonAttributes, 'type'> {
+		type?: 'button' | 'submit' | 'reset';
+		variant?: Variant;
+		loading?: boolean;
+		ariaLabel?: string;
+		children?: Snippet;
+	}
+
+	let {
+		type = 'button',
+		variant = 'primary',
+		disabled = false,
+		loading = false,
+		class: className = '',
+		onclick,
+		children,
+		ariaLabel,
+		...rest
+	}: Props = $props();
+
+	const styles: Record<Variant, string> = {
+		primary: 'bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-600)]',
+		secondary:
+			'bg-[var(--color-primary-50)] text-[var(--color-primary)] hover:bg-[#dfe8f5]',
+		ghost: 'bg-transparent text-[var(--color-text)] hover:bg-[var(--color-primary-50)]',
+		danger: 'bg-[var(--color-danger)] text-white hover:opacity-90',
+		accent: 'bg-[var(--color-accent)] text-[var(--color-text)] hover:opacity-90'
+	};
+</script>
+
+<button
+	{type}
+	disabled={disabled || loading}
+	aria-label={ariaLabel}
+	aria-busy={loading || undefined}
+	class="btn-base {styles[variant]} disabled:cursor-not-allowed disabled:opacity-50 {className}"
+	{onclick}
+	{...rest}
+>
+	{#if loading}
+		<span
+			class="size-4 animate-spin rounded-full border-2 border-current border-r-transparent"
+			aria-hidden="true"
+		></span>
+		<span class="sr-only">Chargement…</span>
+	{/if}
+	{@render children?.()}
+</button>

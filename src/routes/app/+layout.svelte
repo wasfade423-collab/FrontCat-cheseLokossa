@@ -1,0 +1,50 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import AppShell from '#lib/components/layout/AppShell.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
+	import { auth } from '#lib/stores/auth.svelte';
+	import { notifications } from '#lib/stores/notifications.svelte';
+	import { ui } from '#lib/stores/ui.svelte';
+	import { can } from '#lib/utils/permissions';
+	import { homePathForRole } from '#lib/utils/dashboard';
+	import type { LayoutProps } from './$types';
+	let { children }: LayoutProps = $props();
+	let evalModal = $state(false);
+	$effect(() => {
+		if (!auth.ready) return;
+		if (!auth.user) { goto('/login'); return; }
+		if (auth.user.must_change_password) { goto('/change-password'); return; }
+		const path = page.url.pathname;
+		if (!can(auth.user.role, path)) {
+			ui.toast('Accès non autorisé pour votre rôle', 'warning');
+			goto(homePathForRole(auth.user.role));
+		}
+	});
+	$effect(() => {
+		if (auth.user) {
+			void notifications.load().then(() => {
+				if (notifications.unread.some((n) => n.type === 'evaluation') &&
+					(auth.user?.role === 'catechiste' || auth.user?.role === 'responsable_local')) {
+					evalModal = true;
+				}
+			});
+		}
+	});
+</script>
+{#if auth.loading || !auth.user}
+	<div class="flex min-h-dvh items-center justify-center text-[var(--color-muted)]">Chargement…</div>
+{:else}
+	<AppShell role={auth.user.role} title="Catéchèse">
+		{@render children()}
+	</AppShell>
+	<Modal bind:open={evalModal} title="Nouvelle évaluation">
+		<ul class="mb-4 space-y-2">
+			{#each notifications.unread.filter((n) => n.type === 'evaluation') as n}
+				<li class="rounded-xl bg-[var(--color-accent-50)] p-3 text-sm">{n.message}</li>
+			{/each}
+		</ul>
+		<Button class="w-full" onclick={async () => { await notifications.markAllEvalRead(); evalModal = false; }}>J'ai pris connaissance</Button>
+	</Modal>
+{/if}

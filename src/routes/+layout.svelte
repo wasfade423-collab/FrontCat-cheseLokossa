@@ -1,0 +1,23 @@
+<script lang="ts">
+	import '../app.css';
+	import favicon from '#lib/assets/favicon.svg';
+	import Toast from '#lib/components/ui/Toast.svelte';
+	import { auth } from '#lib/stores/auth.svelte';
+	import { syncStore } from '#lib/stores/sync.svelte';
+	import type { LayoutProps } from './$types';
+
+	let { children }: LayoutProps = $props();
+
+	$effect(() => {
+		void auth.restore();
+		syncStore.init();
+	});
+</script>
+
+<svelte:head>
+	<link rel="icon" href={favicon} />
+	<title>{import.meta.env.VITE_APP_NAME ?? 'Catéchèse Paroissiale'}</title>
+</svelte:head>
+
+<Toast />
+{@render children()}
