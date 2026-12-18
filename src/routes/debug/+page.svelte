@@ -2,9 +2,8 @@
 	import { USE_MOCK } from '#lib/api';
 	import { syncStore } from '#lib/stores/sync.svelte';
 	import { listQueue } from '#lib/offline/queue';
-	import { browser } from '$app/environment';
 	let queue = $state<any[]>([]);
-	$effect(() => { if (browser) void listQueue().then((q) => (queue = q)); });
+	$effect(() => { if (typeof window !== 'undefined') void listQueue().then((q) => (queue = q)); });
 </script>
 {#if import.meta.env.PROD}
 	<p class="page">Page indisponible en production.</p>

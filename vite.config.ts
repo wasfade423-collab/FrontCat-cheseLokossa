@@ -24,9 +24,6 @@ export default defineConfig({
 					fallback: 'index.html',
 					strict: false
 				}),
-				alias: {
-					$lib: 'src/lib'
-				}
 			},
 			{
 				registerType: 'autoUpdate',

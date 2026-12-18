@@ -47,7 +47,7 @@
 			ui.toast(e instanceof Error ? e.message : 'Erreur', 'error');
 		}
 	}
-	const filled = $derived(enrollments.filter((e) => absents[e.id] || (notes[e.id] != null && notes[e.id] !== '')).length);
+	const filled = $derived(enrollments.filter((e) => absents[e.id] || notes[e.id] != null).length);
 	$effect(() => { void load(); });
 	$effect(() => { void evaluationId; void loadClass(); });
 </script>

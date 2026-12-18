@@ -8,12 +8,14 @@
 	let levels = $state<LevelSettings[]>([]);
 	let fromPrev = $state('');
 	let locked = $state(false);
+	let figeLe = $state<string | null>(null);
 	async function load() {
 		const years = await api.getYears();
 		year = years.find((y) => y.statut !== 'cloturee') || years.at(-1)!;
 		const s = await api.getYearSettings(year.id);
 		levels = s.levels;
-		fromPrev = s.previous_label || '';
+		fromPrev = s.repris_de || '';
+		figeLe = s.fige_le ?? null;
 		locked = year.statut !== 'preparee';
 	}
 	async function save() {
@@ -26,7 +28,7 @@
 <div class="page space-y-4">
 	<h1 class="font-serif text-2xl text-[var(--color-primary)]">Paramètres de l'année</h1>
 	{#if fromPrev}<p class="text-sm text-[var(--color-muted)]">Repris de {fromPrev}</p>{/if}
-	{#if locked && year}<p class="rounded-xl bg-[var(--color-accent-50)] px-3 py-2 text-sm">Figé le {year.fige_le}</p>{/if}
+	{#if locked && year}<p class="rounded-xl bg-[var(--color-accent-50)] px-3 py-2 text-sm">Figé le {figeLe ?? '—'}</p>{/if}
 	<div class="space-y-3">
 		{#each levels as l, i}
 			<Card title={'Niveau ' + l.level_id}>

@@ -118,6 +118,9 @@ export interface Evaluation {
 	coefficient: number;
 	notes_saisies?: number;
 	notes_total?: number;
+	/** Nombre de catéchistes ayant lu la notification (vue directeur). */
+	lus_catechistes?: number;
+	total_catechistes?: number;
 }
 
 export interface Grade {

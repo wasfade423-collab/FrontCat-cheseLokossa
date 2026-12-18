@@ -35,7 +35,7 @@
 		<div class="flex flex-wrap gap-2">
 			<Button variant="secondary" onclick={async () => {
 				const perm = await Notification.requestPermission();
-				if (perm === 'granted') { await api.subscribePush({ demo: true }); ui.toast('Notifications activées', 'success'); }
+				if (perm === 'granted') { await api.subscribePush({ endpoint: 'demo' }); ui.toast('Notifications activées', 'success'); }
 			}}>Activer les notifications</Button>
 			{#if deferredPrompt}
 				<Button onclick={async () => { await deferredPrompt.prompt(); deferredPrompt = null; }}>Installer l'application</Button>
