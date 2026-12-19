@@ -1,4 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	$effect(() => { goto('/app/deliberation'); });
+	import { auth } from '#lib/stores/auth.svelte';
+
+	$effect(() => {
+		if (!auth.ready) return;
+		void goto('/app/deliberation', { replaceState: true });
+	});
 </script>

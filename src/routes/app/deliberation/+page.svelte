@@ -25,7 +25,7 @@
 	let mode = $state<'comite'|'cure'>('comite');
 	async function load() {
 		sites = await api.getSites();
-		const site_id = tab.startsWith('site-') ? Number(tab.slice(5)) : undefined;
+		const site_id = auth.user?.role === 'responsable_local' ? (auth.user.site_id ?? undefined) : tab.startsWith('site-') ? Number(tab.slice(5)) : undefined;
 		rows = await api.getResults({ year_id: 2, site_id, level_id: level === '0' ? undefined : Number(level) });
 	}
 	const filtered = $derived(rows.filter((r) => {

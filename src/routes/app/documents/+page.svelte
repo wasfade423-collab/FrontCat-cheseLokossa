@@ -1,37 +1,87 @@
 <script lang="ts">
-	import { api } from '#lib/api';
+	import { api, type Enrollment, type Level, type ResultRow, type Year } from '#lib/api';
 	import { auth } from '#lib/stores/auth.svelte';
 	import BulletinCard from '#lib/components/domain/BulletinCard.svelte';
-	let enrollmentId = $state(0);
-	let catechumeneId = $state(0);
-	let nom = $state('');
-	let prenoms = $state('');
-	let levelLabel = $state('');
+	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import Skeleton from '#lib/components/ui/Skeleton.svelte';
+
+	let enrollment = $state<Enrollment | null>(null);
+	let year = $state<Year | null>(null);
+	let levels = $state<Level[]>([]);
+	let attestationOk = $state(false);
+	let loading = $state(true);
+
 	async function load() {
-		const enrs = await api.getEnrollments({ year_id: 2 });
-		const mine = enrs.data.find((e) => e.catechumene.identifiant === auth.user?.identifiant);
-		if (mine) {
-				enrollmentId = mine.id;
-				catechumeneId = mine.catechumene.id;
-				nom = mine.catechumene.nom;
-				prenoms = mine.catechumene.prenoms;
-				levelLabel = 'Niveau ' + mine.level_id;
-			}
+		loading = true;
+		try {
+			const identifiant = auth.user?.identifiant;
+			if (!identifiant) return;
+			const [years, lvls] = await Promise.all([api.getYears(), api.getLevels()]);
+			levels = lvls;
+			year =
+				years.find((y) => y.statut === 'ouverte' || y.statut === 'en_deliberation') ??
+				years.find((y) => y.statut !== 'preparee') ??
+				years.at(-1) ??
+				null;
+			const enrs = await api.getEnrollments({ q: identifiant, per_page: 100 });
+			const mine = enrs.data.filter((e) => e.catechumene.identifiant === identifiant);
+			enrollment = mine.find((e) => e.year_id === year?.id) ?? mine.at(-1) ?? null;
+			if (!enrollment) return;
+			if (enrollment.year_id !== year?.id) year = years.find((y) => y.id === enrollment?.year_id) ?? year;
+
+			// Attestation : niveau 5 admis (décision finale) sur une année clôturée.
+			const level5 = levels.find((l) => l.numero === 5)?.id;
+			const history: ResultRow[] = await api.getCatechumeneHistory(enrollment.catechumene.id);
+			const closed = new Set(years.filter((y) => y.statut === 'cloturee').map((y) => y.id));
+			const allClasses = await api.getClasses({});
+			attestationOk = history.some((h) => {
+				const cls = allClasses.find((c) => c.id === h.class_id);
+				return h.level_id === level5 && h.decision_finale === 'admis' && !!cls && closed.has(cls.year_id);
+			});
+		} finally {
+			loading = false;
+		}
 	}
-	$effect(() => { if (auth.user) void load(); });
+
+	const levelLabel = $derived(
+		enrollment ? (levels.find((l) => l.id === enrollment?.level_id)?.libelle ?? 'Niveau ' + enrollment.level_id) : ''
+	);
+
+	$effect(() => {
+		if (auth.user) void load();
+	});
 </script>
+
 <div class="page space-y-4">
 	<h1 class="font-serif text-2xl text-[var(--color-primary)]">Mes documents</h1>
-	{#if enrollmentId}
-		<BulletinCard {nom} {prenoms} yearLabel="Bulletin 2026-2027" {levelLabel} ondownload={async () => {
-			const blob = await api.downloadBulletin(enrollmentId);
-			const url = URL.createObjectURL(blob);
-			window.open(url, '_blank');
-		}} />
+	{#if loading}
+		<Skeleton class="h-32" />
+	{:else if !enrollment}
+		<EmptyState title="Aucun document" description="Vos bulletins apparaîtront ici dès votre inscription." />
+	{:else}
+		<BulletinCard
+			nom={enrollment.catechumene.nom}
+			prenoms={enrollment.catechumene.prenoms}
+			yearLabel={'Bulletin ' + (year?.libelle ?? '')}
+			{levelLabel}
+			ondownload={async () => {
+				if (!enrollment) return;
+				const blob = await api.downloadBulletin(enrollment.id);
+				window.open(URL.createObjectURL(blob), '_blank');
+			}}
+		/>
+		{#if attestationOk}
+			<BulletinCard
+				nom={enrollment.catechumene.nom}
+				prenoms={enrollment.catechumene.prenoms}
+				yearLabel="Attestation niveau 5"
+				levelLabel="Parcours achevé"
+				ondownload={async () => {
+					if (!enrollment) return;
+					const blob = await api.downloadAttestation(enrollment.catechumene.id);
+					window.open(URL.createObjectURL(blob), '_blank');
+				}}
+			/>
+		{/if}
 	{/if}
-	<BulletinCard {nom} {prenoms} yearLabel="Attestation niveau 5" levelLabel="Si parcours achevé" ondownload={async () => {
-		if (!catechumeneId) return;
-		const blob = await api.downloadAttestation(catechumeneId);
-		window.open(URL.createObjectURL(blob), '_blank');
-	}} />
 </div>

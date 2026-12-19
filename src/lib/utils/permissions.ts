@@ -18,7 +18,7 @@ const routes: Record<string, Role[]> = {
 	'/app/station': ['responsable_local'],
 	'/app/resultats': ['responsable_local', 'cure', 'directeur'],
 	'/app/parametres-annee': ['directeur'],
-	'/app/deliberation': ['directeur', 'cure'],
+	'/app/deliberation': ['directeur', 'cure', 'responsable_local'],
 	'/app/suivi-presences': ['cure'],
 	'/app/validations': ['cure'],
 	'/app/nominations': ['cure'],

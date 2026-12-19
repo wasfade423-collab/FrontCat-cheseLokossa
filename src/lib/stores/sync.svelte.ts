@@ -17,7 +17,7 @@ class SyncStore {
 			this.online = o;
 			if (o && wasOffline) void this.sync();
 		});
-		void this.refresh();
+		void this.refresh().then(() => { if (this.online && this.pending > 0) void this.sync(); });
 	}
 
 	async refresh() {
