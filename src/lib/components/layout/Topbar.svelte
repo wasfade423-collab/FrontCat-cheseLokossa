@@ -4,6 +4,7 @@
 	import { auth } from '#lib/stores/auth.svelte';
 	import { initials } from '#lib/utils/format';
 	import { Menu } from '@lucide/svelte';
+	import ThemeToggle from '#lib/components/ui/ThemeToggle.svelte';
 
 	let { onmenu }: { onmenu?: () => void } = $props();
 
@@ -45,7 +46,7 @@
 </script>
 
 <header
-	class="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[var(--color-border)]/80 bg-[var(--color-bg)]/80 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8"
+	class="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[var(--color-border)]/80 bg-[var(--surface-glass)] px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8"
 >
 	<div class="flex min-w-0 items-center gap-3">
 		<button
@@ -62,11 +63,12 @@
 		</div>
 	</div>
 	<div class="flex items-center gap-2">
+		<ThemeToggle compact />
 		<NotificationBell />
 		{#if auth.user}
 			<a
 				href="/app/profil"
-				class="hidden h-10 w-10 items-center justify-center rounded-full bg-[var(--color-primary)] text-sm font-semibold text-white ring-2 ring-[var(--color-accent)]/60 sm:flex"
+				class="hidden h-10 w-10 items-center justify-center rounded-full bg-[var(--primary-solid)] text-sm font-semibold text-white ring-2 ring-[var(--color-accent)]/60 sm:flex"
 				title="Mon profil"
 			>
 				{initials(auth.user.prenoms, auth.user.nom)}

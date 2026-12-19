@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { reveal } from '#lib/actions/reveal';
 	let {
 		class: className = '',
 		children,
@@ -13,7 +14,7 @@
 	} = $props();
 </script>
 
-<section class="card-surface p-5 sm:p-6 {className}">
+<section class="card-surface p-5 sm:p-6 {className}" use:reveal>
 	{#if title}
 		<header class="mb-5 flex items-start gap-3">
 			<span class="mt-1.5 h-5 w-1 shrink-0 rounded-full bg-[var(--color-accent)]" aria-hidden="true"></span>

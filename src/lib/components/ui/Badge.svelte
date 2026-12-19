@@ -8,12 +8,12 @@
 		children?: Snippet;
 	} = $props();
 	const map: Record<string, string> = {
-		success: 'bg-emerald-50 text-[var(--color-success)]',
-		danger: 'bg-red-50 text-[var(--color-danger)]',
-		warning: 'bg-amber-50 text-[var(--color-warning)]',
-		info: 'bg-sky-50 text-[var(--color-info)]',
+		success: 'bg-[var(--success-soft)] text-[var(--color-success)]',
+		danger: 'bg-[var(--danger-soft)] text-[var(--color-danger)]',
+		warning: 'bg-[var(--warning-soft)] text-[var(--color-warning)]',
+		info: 'bg-[var(--info-soft)] text-[var(--color-info)]',
 		accent: 'bg-[var(--color-accent-50)] text-[var(--color-accent-600)]',
-		neutral: 'bg-stone-100 text-[var(--color-muted)]'
+		neutral: 'bg-[var(--neutral-soft)] text-[var(--color-muted)]'
 	};
 	const cls = $derived(map[tone] || map.neutral);
 </script>

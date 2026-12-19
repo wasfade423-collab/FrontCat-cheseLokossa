@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Input from '#lib/components/ui/Input.svelte';
+	import ThemeToggle from '#lib/components/ui/ThemeToggle.svelte';
 	import { auth } from '#lib/stores/auth.svelte';
 	import { ui } from '#lib/stores/ui.svelte';
 	import { homePathForRole } from '#lib/utils/dashboard';
@@ -16,7 +17,8 @@
 		} catch (err) { ui.toast(err instanceof Error ? err.message : 'Erreur', 'error'); }
 	}
 </script>
-<div class="mx-auto flex min-h-dvh max-w-md items-center px-4">
+<div class="relative mx-auto flex min-h-dvh max-w-md items-center px-4">
+	<div class="absolute top-4 right-4"><ThemeToggle compact /></div>
 	<form class="card-surface w-full space-y-4 p-6" onsubmit={submit}>
 		<h1 class="font-serif text-2xl text-[var(--color-primary)]">Changer le mot de passe</h1>
 		<p class="text-sm text-[var(--color-muted)]">Obligatoire à la première connexion.</p>

@@ -1,14 +1,17 @@
 <script lang="ts">
 	import '../app.css';
+	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
 	import Toast from '#lib/components/ui/Toast.svelte';
 	import { auth } from '#lib/stores/auth.svelte';
 	import { syncStore } from '#lib/stores/sync.svelte';
+	import { theme } from '#lib/stores/theme.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 
 	$effect(() => {
+		theme.init();
 		void auth.restore();
 		syncStore.init();
 	});
@@ -20,4 +23,8 @@
 </svelte:head>
 
 <Toast />
-{@render children()}
+{#key page.url.pathname}
+	<div class="page-enter">
+		{@render children()}
+	</div>
+{/key}

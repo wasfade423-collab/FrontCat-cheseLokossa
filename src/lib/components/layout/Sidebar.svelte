@@ -32,6 +32,7 @@
 		Church,
 		X
 	} from '@lucide/svelte';
+	import ThemeToggle from '#lib/components/ui/ThemeToggle.svelte';
 
 	let {
 		role,
@@ -120,7 +121,7 @@
 {/if}
 
 <aside
-	class="fixed inset-y-0 left-0 z-50 flex flex-col bg-gradient-to-b from-[var(--color-primary-800)] via-[var(--color-primary-700)] to-[var(--color-primary)] text-white shadow-2xl transition-all duration-300 lg:sticky lg:top-0 lg:h-dvh lg:shadow-none
+	class="fixed inset-y-0 left-0 z-50 flex flex-col bg-gradient-to-b from-[var(--sidebar-from)] via-[var(--sidebar-via)] to-[var(--sidebar-to)] text-white shadow-2xl transition-all duration-300 lg:sticky lg:top-0 lg:h-dvh lg:shadow-none
 	{open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
 	{mini ? 'w-72 lg:w-20' : 'w-72'}"
 	aria-label="Navigation principale"
@@ -184,6 +185,10 @@
 			</ul>
 		{/each}
 	</nav>
+
+	<div class="px-3 pb-2 {mini ? 'lg:flex lg:justify-center' : ''}">
+		<ThemeToggle compact={mini} class="w-full justify-center border-white/10 bg-white/10 text-white" />
+	</div>
 
 	{#if auth.user}
 		<div class="border-t border-white/10 p-3">

@@ -29,9 +29,9 @@
 	}
 </script>
 
-<div class="min-h-dvh lg:flex">
+<div class="app-canvas min-h-dvh lg:flex">
 	<Sidebar {role} bind:open={menuOpen} {collapsed} />
-	<div class="flex min-h-dvh min-w-0 flex-1 flex-col">
+	<div class="relative z-10 flex min-h-dvh min-w-0 flex-1 flex-col">
 		<OfflineBanner />
 		<Topbar onmenu={toggleMenu} />
 		<main class="flex-1 pb-24 lg:pb-8">

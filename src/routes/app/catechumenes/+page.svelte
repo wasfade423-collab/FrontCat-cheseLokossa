@@ -194,17 +194,17 @@
 		</label>
 	</header>
 
-	<section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+	<section class="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
 		<div class="card-surface flex items-center gap-3 p-4">
 			<span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--color-primary-50)] text-[var(--color-primary)]"><GraduationCap size={20} /></span>
 			<div><p class="text-xs text-[var(--color-muted)]">Catéchumènes</p><p class="font-serif text-2xl font-semibold text-[var(--color-primary)]">{totals.total}</p></div>
 		</div>
 		<div class="card-surface flex items-center gap-3 p-4">
-			<span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-pink-50 text-pink-700"><Users size={20} /></span>
+			<span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--danger-soft)] text-[var(--color-danger)]"><Users size={20} /></span>
 			<div><p class="text-xs text-[var(--color-muted)]">Filles</p><p class="font-serif text-2xl font-semibold text-[var(--color-primary)]">{totals.filles}</p></div>
 		</div>
 		<div class="card-surface flex items-center gap-3 p-4">
-			<span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-50 text-sky-700"><Users size={20} /></span>
+			<span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--info-soft)] text-[var(--color-info)]"><Users size={20} /></span>
 			<div><p class="text-xs text-[var(--color-muted)]">Garçons</p><p class="font-serif text-2xl font-semibold text-[var(--color-primary)]">{totals.garcons}</p></div>
 		</div>
 		<div class="card-surface flex items-center gap-3 p-4">
