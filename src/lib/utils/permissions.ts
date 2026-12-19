@@ -42,7 +42,7 @@ const routes: Record<string, Role[]> = {
 
 export function can(role: Role | undefined | null, path: string): boolean {
 	if (!role) return false;
-	if (path.startsWith('/debug')) return import.meta.env.DEV || import.meta.env.MODE !== 'production';
+	if (path.startsWith('/debug')) return import.meta.env.DEV;
 	const entry = Object.entries(routes).find(([p]) => path === p || path.startsWith(p + '/'));
 	if (!entry) return path.startsWith('/app');
 	return entry[1].includes(role);

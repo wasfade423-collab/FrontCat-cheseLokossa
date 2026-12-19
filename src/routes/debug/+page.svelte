@@ -4,7 +4,7 @@
 	import { syncStore } from '#lib/stores/sync.svelte';
 	import { listQueue, type QueueItem } from '#lib/offline/queue';
 
-	const allowed = import.meta.env.DEV || import.meta.env.VITE_USE_MOCK === 'true';
+	const allowed = import.meta.env.DEV;
 	let queue = $state<QueueItem[]>([]);
 
 	$effect(() => {
@@ -24,6 +24,6 @@
 		<p>Réseau : {syncStore.online ? 'en ligne' : 'hors ligne'}</p>
 		<p>File : {queue.length}</p>
 		<p>Version : 0.0.1</p>
-		<pre class="overflow-auto rounded-xl bg-black/5 p-3 text-xs">{JSON.stringify(queue, null, 2)}</pre>
+		<pre class="overflow-auto rounded-xl bg-[var(--neutral-soft)] p-3 text-xs">{JSON.stringify(queue, null, 2)}</pre>
 	</div>
 {/if}

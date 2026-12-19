@@ -19,7 +19,7 @@ import type {
 	Year
 } from '../types';
 
-export const DB_KEY = 'catechese-demo-db-v2';
+export const DB_KEY = 'catechese-demo-db-v3';
 
 export interface DeliberationRecord {
 	decision_comite: Decision | null;
@@ -300,7 +300,7 @@ function buildSeed(): DemoDb {
 			date_naissance: dateStr(birthYear, birthMonth, birthDay),
 			lieu_naissance: pick(rand, LIEUX),
 			sexe,
-			contact_tuteur: `+229 01 ${pad(10 + Math.floor(rand() * 89))} ${pad(Math.floor(rand() * 100))} ${pad(Math.floor(rand() * 100))}`,
+			contact_tuteur: `Contact démo ${identifiant}`,
 			email: rand() > 0.5 ? `${identifiant}@demo.local` : undefined,
 			est_baptise: baptise,
 			date_bapteme: baptise ? dateStr(birthYear + 1, birthMonth, Math.min(28, birthDay + 3)) : null,

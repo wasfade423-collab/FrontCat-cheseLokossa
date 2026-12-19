@@ -13,6 +13,7 @@
 	import { formatDate, formatPercent } from '#lib/utils/format';
 	import type { Site, Classe } from '#lib/api';
 	import { Users, CalendarCheck, Award } from '@lucide/svelte';
+	import { can } from '#lib/utils/permissions';
 	let data = $state<any>(null);
 	let year = $state<any>(null);
 	let error = $state('');
@@ -59,20 +60,42 @@
 	$effect(() => { if (auth.user) void load(); });
 </script>
 <div class="page space-y-6">
-	<section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[var(--color-primary-800)] via-[var(--color-primary)] to-[var(--color-primary-600)] p-6 text-white shadow-xl shadow-[var(--color-primary)]/20 sm:p-8">
-		<svg class="pointer-events-none absolute -top-6 -right-6 h-48 w-48 text-white/[0.06]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.5 2h3v6h6v3h-6v11h-3V11h-6V8h6z"/></svg>
-		<div class="absolute right-0 bottom-0 h-1 w-full bg-gradient-to-r from-transparent via-[var(--color-accent)] to-transparent opacity-70"></div>
-		<span class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-[var(--color-accent)] ring-1 ring-white/15">
-			<span class="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]"></span>
-			Année {year ? year.libelle : '…'} · {year ? fr.yearStatus[year.statut as keyof typeof fr.yearStatus] : ''}
-		</span>
-		<h2 class="mt-4 font-serif text-3xl font-semibold sm:text-4xl">{auth.user ? greetTitle(auth.user.role, auth.user.prenoms, auth.user.nom) : ''}</h2>
-		<p class="mt-2 max-w-xl text-sm text-white/70">Paroisse Saint-Joseph — suivi de la catéchèse dans la paroisse et ses stations.</p>
+	<section class="hero-banner p-6 sm:p-8">
+		<svg class="pointer-events-none absolute -top-6 -right-6 h-48 w-48 text-white/[0.07]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.5 2h3v6h6v3h-6v11h-3V11h-6V8h6z"/></svg>
+		<div class="absolute right-0 bottom-0 h-1 w-full bg-gradient-to-r from-transparent via-[var(--color-accent)] to-transparent opacity-80"></div>
+		<div class="relative flex flex-wrap items-center gap-2">
+			<span class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-[var(--color-accent)] ring-1 ring-white/15">
+				<span class="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]"></span>
+				Année {year ? year.libelle : '…'} · {year ? fr.yearStatus[year.statut as keyof typeof fr.yearStatus] : ''}
+			</span>
+			{#if auth.user}
+				<span class="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white/90 ring-1 ring-white/15">{fr.roles[auth.user.role]}</span>
+			{/if}
+		</div>
+		<h2 class="relative mt-4 font-serif text-3xl font-semibold sm:text-4xl">{auth.user ? greetTitle(auth.user.role, auth.user.prenoms, auth.user.nom) : ''}</h2>
+		<p class="relative mt-2 max-w-xl text-sm text-white/75">Paroisse Saint-Joseph — suivi de la catéchèse dans la paroisse et ses stations.</p>
+		<div class="relative mt-5 flex flex-wrap gap-2">
+			{#if auth.user && can(auth.user.role, '/app/catechumenes')}
+				<a href="/app/catechumenes"><Button variant="accent">Voir les inscrits</Button></a>
+			{/if}
+			{#if auth.user && can(auth.user.role, '/app/deliberation')}
+				<a href="/app/deliberation"><Button variant="accent">Délibération</Button></a>
+			{/if}
+			{#if auth.user && can(auth.user.role, '/app/ma-classe')}
+				<a href="/app/ma-classe"><Button variant="accent">Ma classe</Button></a>
+			{/if}
+			{#if auth.user && can(auth.user.role, '/app/mes-notes')}
+				<a href="/app/mes-notes"><Button variant="accent">Mes notes</Button></a>
+			{/if}
+			{#if auth.user && can(auth.user.role, '/app/suivi-presences')}
+				<a href="/app/suivi-presences"><Button variant="accent">Suivi des présences</Button></a>
+			{/if}
+		</div>
 	</section>
 	{#if loading}<div class="space-y-3"><Skeleton class="h-24" /><Skeleton class="h-40" /></div>
 	{:else if error}<Card><p class="text-[var(--color-danger)]">{error}</p><Button class="mt-3" onclick={load}>Réessayer</Button></Card>
 	{:else if auth.user?.role === 'cure' && data}
-		<div class="grid gap-4 sm:grid-cols-3">
+		<div class="stagger grid gap-4 sm:grid-cols-3">
 			<StatCard label="Inscrits" value={data.kpis.inscrits} icon={Users} hint="Niveaux 1 à 5, toutes stations" />
 			<StatCard label="Présence moyenne" value={formatPercent(data.kpis.presence_moyenne,1)} icon={CalendarCheck} />
 			<StatCard label="Admission prévisionnelle" value={formatPercent(data.kpis.taux_admission,1)} icon={Award} />
@@ -191,7 +214,7 @@
 								</td>
 								{#each [1, 2, 3, 4, 5] as n}
 									{@const c = cell(s.id, n)}
-									<td class="rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 align-top">
+									<td class="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 align-top">
 										{#if c}
 											<a href="/app/catechumenes" class="block">
 												<div class="flex items-baseline justify-between gap-2">

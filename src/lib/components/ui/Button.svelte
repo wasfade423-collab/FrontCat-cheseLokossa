@@ -25,12 +25,12 @@
 	}: Props = $props();
 
 	const styles: Record<Variant, string> = {
-		primary: 'bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-600)]',
+		primary: 'bg-[var(--primary-solid)] text-white hover:bg-[var(--primary-solid-hover)]',
 		secondary:
-			'bg-[var(--color-primary-50)] text-[var(--color-primary)] hover:bg-[#dfe8f5]',
+			'bg-[var(--color-primary-50)] text-[var(--color-primary)] hover:bg-[var(--color-primary-100)]',
 		ghost: 'bg-transparent text-[var(--color-text)] hover:bg-[var(--color-primary-50)]',
 		danger: 'bg-[var(--color-danger)] text-white hover:opacity-90',
-		accent: 'bg-[var(--color-accent)] text-[var(--color-text)] hover:opacity-90'
+		accent: 'bg-[var(--color-accent)] text-[var(--primary-800)] hover:opacity-90'
 	};
 </script>
 

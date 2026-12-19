@@ -18,13 +18,13 @@
 	style="width:{diameter}px;height:{diameter}px"
 >
 	<svg viewBox="0 0 100 100" class="-rotate-90" width={diameter} height={diameter}>
-		<circle cx="50" cy="50" {r} fill="none" stroke="#E7E2D8" stroke-width="10" />
+		<circle cx="50" cy="50" {r} fill="none" stroke="var(--border)" stroke-width="10" />
 		<circle
 			cx="50"
 			cy="50"
 			{r}
 			fill="none"
-			stroke="#2E7D5B"
+			stroke="var(--success)"
 			stroke-width="10"
 			stroke-linecap="round"
 			stroke-dasharray={c}

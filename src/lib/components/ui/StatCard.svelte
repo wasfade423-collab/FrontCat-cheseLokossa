@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Component, Snippet } from 'svelte';
+	import { reveal } from '#lib/actions/reveal';
 
 	interface Props {
 		label: string;
@@ -12,7 +13,7 @@
 	let { label, value, hint = '', icon: Icon, children }: Props = $props();
 </script>
 
-<article class="card-surface relative overflow-hidden p-5">
+<article class="card-surface relative overflow-hidden p-5" use:reveal>
 	<span
 		class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[var(--color-primary)] via-[var(--color-primary-600)] to-[var(--color-accent)]"
 		aria-hidden="true"

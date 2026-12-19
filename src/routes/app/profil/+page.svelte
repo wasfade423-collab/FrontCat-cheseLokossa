@@ -8,6 +8,8 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Input from '#lib/components/ui/Input.svelte';
+	import ThemeToggle from '#lib/components/ui/ThemeToggle.svelte';
+	import { theme } from '#lib/stores/theme.svelte';
 	let current = $state(''); let next = $state('');
 	let deferredPrompt = $state<any>(null);
 	$effect(() => {
@@ -30,6 +32,10 @@
 			<Input label="Nouveau" type="password" bind:value={next} />
 			<Button onclick={async () => { await auth.changePassword(current, next); ui.toast('Mot de passe changé', 'success'); current=''; next=''; }}>Changer</Button>
 		</div>
+	</Card>
+	<Card title="Apparence">
+		<p class="mb-3 text-sm text-[var(--color-muted)]">Thème actuel : {theme.theme === 'dark' ? 'Sombre' : 'Clair'}</p>
+		<ThemeToggle />
 	</Card>
 	<Card title="Application">
 		<div class="flex flex-wrap gap-2">
