@@ -3,7 +3,8 @@ import { loadDb } from './mock/db';
 import { realApi } from './real';
 import type { Api } from './types';
 
-export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
+/** Mock unless VITE_USE_MOCK is explicitly "false" (Laravel). Unset keeps the demo usable. */
+export const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 
 export const api: Api = USE_MOCK ? mockApi : realApi;
 
