@@ -20,6 +20,15 @@ export function initials(prenoms?: string, nom?: string) {
 	return (a + b).toUpperCase() || '?';
 }
 
+export function escapeHtml(value: unknown): string {
+	return String(value ?? '')
+		.replaceAll('&', '&amp;')
+		.replaceAll('<', '&lt;')
+		.replaceAll('>', '&gt;')
+		.replaceAll('"', '&quot;')
+		.replaceAll("'", '&#39;');
+}
+
 export function downloadBlob(blob: Blob, filename: string) {
 	const url = URL.createObjectURL(blob);
 	const a = document.createElement('a');

@@ -4,7 +4,7 @@
 	import { syncStore } from '#lib/stores/sync.svelte';
 	import { listQueue, type QueueItem } from '#lib/offline/queue';
 
-	const allowed = import.meta.env.DEV || USE_MOCK;
+	const allowed = import.meta.env.DEV;
 	let queue = $state<QueueItem[]>([]);
 
 	$effect(() => {

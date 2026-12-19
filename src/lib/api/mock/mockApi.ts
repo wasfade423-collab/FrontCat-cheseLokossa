@@ -1,4 +1,5 @@
 import { ApiClientError } from '../client';
+import { escapeHtml } from '../../utils/format';
 import type {
 	Api,
 	Attendance,
@@ -217,10 +218,11 @@ function buildResultRow(db: DemoDb, e: StoredEnrollment): ResultRow {
 }
 
 function htmlBlob(title: string, body: string): Blob {
-	const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${title}</title>
+	const safeTitle = escapeHtml(title);
+	const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${safeTitle}</title>
 <style>body{font-family:Georgia,serif;max-width:720px;margin:2rem auto;padding:1rem;color:#1B2430}
 h1{color:#1F3A5F} .meta{color:#6B7280;font-size:0.9rem}</style></head>
-<body><h1>${title}</h1>${body}</body></html>`;
+<body><h1>${safeTitle}</h1>${body}</body></html>`;
 	return new Blob([html], { type: 'text/html' });
 }
 
@@ -1650,10 +1652,10 @@ export const mockApi: Api = {
 		const year = db.years.find((y) => y.id === e.year_id);
 		return htmlBlob(
 			'Bulletin de catéchèse',
-			`<p class="meta">${year?.libelle ?? ''} — ${row.catechumene.prenoms} ${row.catechumene.nom}</p>
-			<p>Moyenne : <strong>${row.moyenne ?? '—'}</strong> / 20</p>
-			<p>Présence : <strong>${row.taux_presence} %</strong></p>
-			<p>Décision : <strong>${row.decision_finale}</strong></p>`
+			`<p class="meta">${escapeHtml(year?.libelle ?? '')} — ${escapeHtml(row.catechumene.prenoms)} ${escapeHtml(row.catechumene.nom)}</p>
+			<p>Moyenne : <strong>${escapeHtml(row.moyenne ?? '—')}</strong> / 20</p>
+			<p>Présence : <strong>${escapeHtml(row.taux_presence)} %</strong></p>
+			<p>Décision : <strong>${escapeHtml(row.decision_finale)}</strong></p>`
 		);
 	},
 
@@ -1666,7 +1668,7 @@ export const mockApi: Api = {
 		return htmlBlob(
 			'Attestation de fin de parcours',
 			`<p>Je soussigné, curé de la Paroisse Saint-Joseph, certifie que</p>
-			<p><strong>${c.prenoms} ${c.nom}</strong></p>
+			<p><strong>${escapeHtml(c.prenoms)} ${escapeHtml(c.nom)}</strong></p>
 			<p>a achevé avec succès le parcours de catéchèse (niveau 5).</p>
 			<p class="meta">Document généré en mode démo.</p>`
 		);
