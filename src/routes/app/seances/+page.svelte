@@ -40,7 +40,10 @@
 					<p class="font-medium">{s.intitule || (s.type === 'messe' ? 'Messe' : 'Séance')}</p>
 					<p class="text-sm text-[var(--color-muted)]">{formatDate(s.date)} · {s.type}</p>
 				</div>
-				<span class="text-xs font-semibold {s.presences_saisies ? 'text-[var(--color-success)]' : 'text-[var(--color-warning)]'}">{s.presences_saisies ? 'Saisie' : 'À saisir'}</span>
+				<span class="flex items-center gap-2">
+					<span class="text-xs font-semibold {s.presences_saisies ? 'text-[var(--color-success)]' : 'text-[var(--color-warning)]'}">{s.presences_saisies ? 'Saisie' : 'À saisir'}</span>
+					<Button variant="secondary">{s.presences_saisies ? 'Corriger' : 'Saisir'}</Button>
+				</span>
 			</a>
 		{/each}
 	</div>

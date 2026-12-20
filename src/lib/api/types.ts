@@ -549,7 +549,7 @@ export interface Api {
 	): Promise<ResultRow>;
 	putCureDecision(
 		enrollmentId: number,
-		data: { decision: Decision; motif: string }
+		data: { decision: Decision; motif?: string }
 	): Promise<ResultRow>;
 	validateScope(data: ValidationInput): Promise<void>;
 	getValidations(yearId: number): Promise<ValidationRecord[]>;
@@ -558,7 +558,7 @@ export interface Api {
 	confirmAutoDecisions(enrollmentIds: number[], date_reunion: string): Promise<void>;
 	putCureDecisionsBatch(
 		enrollmentIds: number[],
-		data: { decision: Decision; motif: string }
+		data: { decision: Decision; motif?: string }
 	): Promise<void>;
 	putDeliberationsBatch(
 		enrollmentIds: number[],

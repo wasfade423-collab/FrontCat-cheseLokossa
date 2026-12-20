@@ -77,7 +77,32 @@
 		selectedIds = selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id];
 	}
 
-	function openAction(row: ResultRow, m: 'comite' | 'cure', d: 'admis' | 'refuse') {
+	function motifRequiredFor(row: ResultRow, chosen: 'admis' | 'refuse') {
+		return chosen !== row.decision_auto;
+	}
+
+	function batchMotifRequired(kind: 'admis' | 'refuse') {
+		return selectedIds.some((id) => {
+			const row = rows.find((r) => r.enrollment_id === id);
+			return !row || motifRequiredFor(row, kind);
+		});
+	}
+
+	const motifNeeded = $derived.by(() => {
+		if (batchKind === 'auto') return false;
+		if (batchKind === 'admis' || batchKind === 'refuse') return batchMotifRequired(batchKind);
+		if (selected) return motifRequiredFor(selected, decision);
+		return false;
+	});
+
+	async function saveCureDecision(enrollmentId: number, chosen: 'admis' | 'refuse', reason?: string) {
+		await api.putCureDecision(enrollmentId, {
+			decision: chosen,
+			motif: reason?.trim() || undefined
+		});
+	}
+
+	async function openAction(row: ResultRow, m: 'comite' | 'cure', d: 'admis' | 'refuse') {
 		if (locks[row.class_id]) {
 			ui.toast('Validé — verrouillé', 'warning');
 			return;
@@ -87,10 +112,20 @@
 		decision = d;
 		motif = '';
 		batchKind = null;
+		if (m === 'cure' && !motifRequiredFor(row, d)) {
+			try {
+				await saveCureDecision(row.enrollment_id, d);
+				ui.toast('Décision enregistrée', 'success');
+				await load();
+			} catch (e) {
+				ui.toast(e instanceof Error ? e.message : 'Erreur', 'error');
+			}
+			return;
+		}
 		modal = true;
 	}
 
-	function openBatch(kind: 'admis' | 'refuse' | 'auto') {
+	async function openBatch(kind: 'admis' | 'refuse' | 'auto') {
 		if (!selectedIds.length) {
 			ui.toast('Sélectionnez au moins un catéchumène', 'warning');
 			return;
@@ -100,36 +135,53 @@
 		decision = kind === 'refuse' ? 'refuse' : 'admis';
 		motif = '';
 		mode = auth.user?.role === 'cure' ? 'cure' : 'comite';
+		if (kind !== 'auto' && mode === 'cure' && !batchMotifRequired(kind)) {
+			try {
+				await api.putCureDecisionsBatch(selectedIds, { decision: kind });
+				ui.toast('Décisions enregistrées', 'success');
+				selectedIds = [];
+				await load();
+			} catch (e) {
+				ui.toast(e instanceof Error ? e.message : 'Erreur', 'error');
+			}
+			return;
+		}
 		modal = true;
 	}
 
 	async function apply() {
 		try {
+			if (motifNeeded && !motif.trim()) {
+				ui.toast('Le motif est obligatoire', 'error');
+				return;
+			}
 			if (batchKind) {
 				if (batchKind === 'auto') {
 					await api.confirmAutoDecisions(selectedIds, date_reunion);
 				} else if (mode === 'cure') {
-					if (!motif.trim()) {
-						ui.toast('Le motif est obligatoire', 'error');
-						return;
-					}
-					await api.putCureDecisionsBatch(selectedIds, { decision: batchKind, motif });
+					await api.putCureDecisionsBatch(selectedIds, {
+						decision: batchKind,
+						motif: motif.trim() || undefined
+					});
 				} else {
 					await api.putDeliberationsBatch(selectedIds, {
 						decision: batchKind,
-						motif,
+						motif: motif.trim() || undefined,
 						date_reunion
 					});
 				}
 				ui.toast('Décisions enregistrées', 'success');
 				selectedIds = [];
 			} else if (selected) {
-				if (mode === 'cure' && !motif.trim()) {
-					ui.toast('Le motif est obligatoire', 'error');
-					return;
+				if (mode === 'comite') {
+					await api.putDeliberation(selected.enrollment_id, {
+						decision,
+						motif: motif.trim() || undefined,
+						date_reunion
+					});
+				} else {
+					await saveCureDecision(selected.enrollment_id, decision, motif);
 				}
-				if (mode === 'comite') await api.putDeliberation(selected.enrollment_id, { decision, motif, date_reunion });
-				else await api.putCureDecision(selected.enrollment_id, { decision, motif });
 				ui.toast('Décision enregistrée', 'success');
 			}
 			modal = false;
@@ -221,9 +273,9 @@
 					<div class="flex flex-wrap gap-2">
 						<DecisionBadge decision={r.decision_auto} />
 						<DecisionBadge decision={r.decision_comite} />
-						<DecisionBadge decision={r.decision_cure} modifiedByCure={!!r.decision_cure} />
+						<DecisionBadge decision={r.decision_cure} />
 						<strong class="text-sm">Finale :</strong>
-						<DecisionBadge decision={r.decision_finale} modifiedByCure={!!r.decision_cure} />
+						<DecisionBadge decision={r.decision_finale} />
 					</div>
 				</div>
 				{#if locks[r.class_id]}
@@ -267,8 +319,8 @@
 		{#if mode === 'comite' || batchKind === 'auto'}
 			<Input label="Date de réunion" type="date" bind:value={date_reunion} required />
 		{/if}
-		{#if batchKind !== 'auto'}
-			<Input label="Motif" bind:value={motif} required={mode === 'cure' || !!batchKind} />
+		{#if motifNeeded}
+			<Input label="Motif" bind:value={motif} required />
 		{/if}
 		<Button class="w-full" onclick={apply}>Enregistrer</Button>
 	</div>

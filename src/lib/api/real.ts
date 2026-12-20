@@ -278,7 +278,7 @@ export const realApi: Api = {
 			body: data
 		}),
 
-	putCureDecision: (enrollmentId, data: { decision: Decision; motif: string }) =>
+	putCureDecision: (enrollmentId, data: { decision: Decision; motif?: string }) =>
 		apiRequest<ResultRow>(`/enrollments/${enrollmentId}/cure-decision`, {
 			method: 'PUT',
 			body: data
