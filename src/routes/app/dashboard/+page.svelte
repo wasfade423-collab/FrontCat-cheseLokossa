@@ -228,8 +228,12 @@
 											<a href="/app/catechumenes" class="block">
 												<div class="flex items-baseline justify-between gap-2">
 													<span class="font-serif text-xl font-semibold text-[var(--color-primary)]">{c.effectif}</span>
-													<span class="text-xs font-medium {(matrix.presence[c.id] ?? 0) < 75 ? 'text-[var(--color-danger)]' : 'text-[var(--color-success)]'}">
+													<span
+														class="text-right text-xs font-medium {(matrix.presence[c.id] ?? 0) < 75 ? 'text-[var(--color-danger)]' : 'text-[var(--color-success)]'}"
+														title="Taux de présence moyen de la classe"
+													>
 														{formatPercent(matrix.presence[c.id])}
+														<span class="block text-[10px] font-normal text-[var(--color-muted)]">prés.</span>
 													</span>
 												</div>
 												<p class="mt-1 truncate text-xs text-[var(--color-muted)]" title={c.catechiste_id ? matrix.users.get(c.catechiste_id) : ''}>
