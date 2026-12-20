@@ -14,7 +14,7 @@
 		['/app/catechumene/nouveau', 'Nouveau catéchumène'],
 		['/app/catechumenes', 'Catéchumènes'],
 		['/app/seances', 'Séances & messes'],
-		['/app/presences', 'Saisie des présences'],
+		['/app/presences', 'Présences'],
 		['/app/notes', 'Saisie des notes'],
 		['/app/evaluations', 'Évaluations'],
 		['/app/parametres-annee', "Paramètres de l'année"],

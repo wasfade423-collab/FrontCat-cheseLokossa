@@ -64,6 +64,12 @@ class AuthStore {
 		await api.changePassword(current, next);
 		if (this.user) this.user = { ...this.user, must_change_password: false };
 	}
+
+	async updateProfile(data: { nom: string; prenoms: string }) {
+		const user = await api.updateProfile(data);
+		this.user = user;
+		return user;
+	}
 }
 
 export const auth = new AuthStore();

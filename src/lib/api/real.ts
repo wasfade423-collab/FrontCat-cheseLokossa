@@ -16,7 +16,10 @@ import type {
 	CreateClassInput,
 	CreateEvaluationInput,
 	CreateSessionInput,
+	CancelValidationInput,
+	ClassLockInfo,
 	CreateUserInput,
+	CreateUserResponse,
 	CreateYearInput,
 	CureDashboard,
 	Decision,
@@ -36,8 +39,11 @@ import type {
 	SiteDashboard,
 	SyncItem,
 	SyncResult,
+	UpdateCatechumeneContactInput,
+	UpdateProfileInput,
 	User,
 	ValidationInput,
+	ValidationRecord,
 	Year,
 	YearSettings
 } from './types';
@@ -58,6 +64,9 @@ export const realApi: Api = {
 			method: 'POST',
 			body: { current_password: currentPassword, new_password: newPassword }
 		}),
+
+	updateProfile: (data: UpdateProfileInput) =>
+		apiRequest<User>('/auth/profile', { method: 'PUT', body: data }),
 
 	getSites: () => apiRequest<Site[]>('/sites'),
 
@@ -114,7 +123,7 @@ export const realApi: Api = {
 		}),
 
 	createUser: (data: CreateUserInput) =>
-		apiRequest<User>('/users', { method: 'POST', body: data }),
+		apiRequest<CreateUserResponse>('/users', { method: 'POST', body: data }),
 
 	updateUser: (id, data) =>
 		apiRequest<User>(`/users/${id}`, { method: 'PUT', body: data }),
@@ -161,6 +170,9 @@ export const realApi: Api = {
 		}),
 
 	getCatechumene: (id) => apiRequest<Catechumene>(`/catechumens/${id}`),
+
+	updateCatechumeneContact: (id, data: UpdateCatechumeneContactInput) =>
+		apiRequest<Catechumene>(`/catechumens/${id}/contact`, { method: 'PUT', body: data }),
 
 	getCatechumeneHistory: (id) =>
 		apiRequest<ResultRow[]>(`/catechumens/${id}/history`),
@@ -210,6 +222,9 @@ export const realApi: Api = {
 				level_id: params?.level_id
 			}
 		}),
+
+	acknowledgeEvaluation: (evaluationId) =>
+		apiRequest<void>(`/evaluations/${evaluationId}/acknowledge`, { method: 'POST' }),
 
 	createEvaluation: (data: CreateEvaluationInput) =>
 		apiRequest<Evaluation>('/evaluations', { method: 'POST', body: data }),
@@ -272,6 +287,27 @@ export const realApi: Api = {
 	validateScope: (data: ValidationInput) =>
 		apiRequest<void>('/validations', { method: 'POST', body: data }),
 
+	getValidations: (yearId) =>
+		apiRequest<ValidationRecord[]>('/validations', { query: { year_id: yearId } }),
+
+	cancelValidation: (data: CancelValidationInput) =>
+		apiRequest<void>('/validations/cancel', { method: 'POST', body: data }),
+
+	getClassLock: (classId) =>
+		apiRequest<ClassLockInfo>(`/classes/${classId}/lock`),
+
+	putCureDecisionsBatch: (enrollmentIds, data) =>
+		apiRequest<void>('/enrollments/cure-decisions', {
+			method: 'PUT',
+			body: { enrollment_ids: enrollmentIds, ...data }
+		}),
+
+	putDeliberationsBatch: (enrollmentIds, data) =>
+		apiRequest<void>('/deliberations/batch', {
+			method: 'PUT',
+			body: { enrollment_ids: enrollmentIds, ...data }
+		}),
+
 	confirmAutoDecisions: (enrollmentIds, date_reunion) =>
 		apiRequest<void>('/deliberations/confirm-auto', {
 			method: 'POST',
@@ -326,8 +362,11 @@ export const realApi: Api = {
 			}
 		}),
 
-	sendReminder: (classId) =>
-		apiRequest<void>('/reminders', { method: 'POST', body: { class_id: classId } }),
+	sendReminder: (classId, sessionId?) =>
+		apiRequest<void>('/reminders', {
+			method: 'POST',
+			body: { class_id: classId, session_id: sessionId }
+		}),
 
 	resetDemoData: async () => {
 		throw new Error("resetDemoData n'est disponible qu'en mode mock");

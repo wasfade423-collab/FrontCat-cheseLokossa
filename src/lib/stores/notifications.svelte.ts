@@ -25,6 +25,13 @@ class NotificationsStore {
 	async markAllEvalRead() {
 		for (const n of this.unread.filter((x) => x.type === 'evaluation')) {
 			await this.markRead(n.id);
+			if (n.evaluation_id) {
+				try {
+					await api.acknowledgeEvaluation(n.evaluation_id);
+				} catch {
+					/* déjà pris en compte ou non concerné */
+				}
+			}
 		}
 	}
 }

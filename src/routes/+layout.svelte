@@ -24,7 +24,12 @@
 
 <Toast />
 {#key page.url.pathname}
-	<div class="page-enter">
+	<div
+		class="page-enter"
+		onanimationend={(e) => {
+			if (e.target === e.currentTarget) e.currentTarget.classList.add('is-settled');
+		}}
+	>
 		{@render children()}
 	</div>
 {/key}

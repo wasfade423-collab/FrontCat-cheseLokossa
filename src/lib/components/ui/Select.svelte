@@ -2,7 +2,7 @@
 	type Option = { value: string | number; label: string; group?: string };
 	let {
 		label,
-		value = $bindable(''),
+		value = $bindable<string | number | undefined>(''),
 		options = [],
 		error = '',
 		required = false,

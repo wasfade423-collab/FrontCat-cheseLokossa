@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import AppShell from '#lib/components/layout/AppShell.svelte';
+	import PwaInstallBanner from '#lib/components/layout/PwaInstallBanner.svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import { auth } from '#lib/stores/auth.svelte';
@@ -39,6 +40,7 @@
 	<AppShell role={auth.user.role} title="Catéchèse">
 		{@render children()}
 	</AppShell>
+	<PwaInstallBanner />
 	<Modal bind:open={evalModal} title="Nouvelle évaluation">
 		<ul class="mb-4 space-y-2">
 			{#each notifications.unread.filter((n) => n.type === 'evaluation') as n}

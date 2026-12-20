@@ -48,12 +48,15 @@ export default defineConfig({
 					]
 				},
 				kit: {
-					includeVersionFile: true
+					includeVersionFile: true,
+					adapterFallback: 'index.html',
+					spa: true
 				},
 				generateSW: {
 					globStrict: false,
-					globPatterns: ['client/**/*.{js,css,ico,png,svg,webp,woff,woff2}'],
+					globPatterns: ['client/**/*.{js,css,ico,png,svg,webp,woff,woff2,html}', '*.html'],
 					navigateFallback: '/index.html',
+					navigateFallbackDenylist: [/^\/api/],
 					runtimeCaching: [
 						{
 							urlPattern: ({ url }) => url.pathname.includes('/api'),

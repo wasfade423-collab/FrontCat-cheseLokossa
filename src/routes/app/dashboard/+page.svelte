@@ -90,6 +90,15 @@
 			{#if auth.user && can(auth.user.role, '/app/suivi-presences')}
 				<a href="/app/suivi-presences"><Button variant="accent">Suivi des présences</Button></a>
 			{/if}
+			{#if auth.user?.role === 'cure'}
+				<a href="/app/presences"><Button variant="accent">Saisir des présences</Button></a>
+			{/if}
+			{#if auth.user?.role === 'directeur'}
+				<a href="/app/evaluations"><Button variant="accent">Évaluations</Button></a>
+			{/if}
+			{#if auth.user?.role === 'responsable_local'}
+				<a href="/app/presences"><Button variant="accent">Présences</Button></a>
+			{/if}
 		</div>
 	</section>
 	{#if loading}<div class="space-y-3"><Skeleton class="h-24" /><Skeleton class="h-40" /></div>
@@ -171,7 +180,7 @@
 		<Card title="Saisies manquantes">
 			{#each data.saisies_manquantes as s}
 				<div class="mb-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--color-border)] p-3">
-					<div><p class="font-medium">{s.catechiste}</p><p class="text-xs text-[var(--color-muted)]">{s.manquants} séance(s)</p></div>
+					<div><p class="font-medium">{s.catechiste}{#if s.level_id}&nbsp;· N{s.level_id}{/if}</p><p class="text-xs text-[var(--color-muted)]">{s.manquants} séance(s)</p></div>
 					<Button variant="secondary" onclick={async () => { await api.sendReminder(s.class_id); ui.toast('Relance envoyée', 'success'); }}>Relancer</Button>
 				</div>
 			{:else}<p class="text-sm text-[var(--color-muted)]">Aucune saisie manquante</p>{/each}

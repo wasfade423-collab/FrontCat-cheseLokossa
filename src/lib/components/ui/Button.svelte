@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
-	type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'accent';
+	type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'accent' | 'success';
 
 	interface Props extends Omit<HTMLButtonAttributes, 'type'> {
 		type?: 'button' | 'submit' | 'reset';
@@ -30,7 +30,8 @@
 			'bg-[var(--color-primary-50)] text-[var(--color-primary)] hover:bg-[var(--color-primary-100)]',
 		ghost: 'bg-transparent text-[var(--color-text)] hover:bg-[var(--color-primary-50)]',
 		danger: 'bg-[var(--color-danger)] text-white hover:opacity-90',
-		accent: 'bg-[var(--color-accent)] text-[var(--primary-800)] hover:opacity-90'
+		accent: 'bg-[var(--color-accent)] text-[var(--primary-800)] hover:opacity-90',
+		success: 'bg-[var(--color-success)] text-white hover:opacity-90'
 	};
 </script>
 

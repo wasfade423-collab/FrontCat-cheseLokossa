@@ -31,5 +31,5 @@
 	</div>
 	<SearchInput bind:value={q} placeholder="Nom, prénom, identifiant…" />
 	{#if loading}<Skeleton class="h-40" />
-	{:else}<EnrollmentTable {rows} {presence} {moyennes} onopen={(e) => location.assign('/app/catechumenes?id=' + e.catechumene.id)} />{/if}
+	{:else}<EnrollmentTable {rows} {presence} {moyennes} onopen={(e) => location.assign('/app/catechumenes/' + e.catechumene.id)} />{/if}
 </div>

@@ -48,6 +48,7 @@
 				{ href: '/app/dashboard', label: fr.nav.dashboard, icon: LayoutDashboard },
 				{ href: '/app/ma-classe', label: fr.nav.maClasse, icon: Users },
 				{ href: '/app/seances', label: fr.nav.seances, icon: CalendarCheck },
+				{ href: '/app/presences', label: fr.nav.presences, icon: ListChecks },
 				{ href: '/app/notes', label: fr.nav.notes, icon: NotebookPen },
 				{ href: '/app/evaluations', label: fr.nav.evaluations, icon: BookOpenCheck },
 				{ href: '/app/station', label: fr.nav.station, icon: MapPin },

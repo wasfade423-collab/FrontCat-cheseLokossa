@@ -19,7 +19,7 @@ import type {
 	Year
 } from '../types';
 
-export const DB_KEY = 'catechese-demo-db-v3';
+export const DB_KEY = 'catechese-demo-db-v4';
 
 export interface DeliberationRecord {
 	decision_comite: Decision | null;
@@ -75,6 +75,8 @@ export interface DemoDb {
 	siteResponsables: Record<number, number>;
 	tokens: Record<string, number>;
 	pushSubscriptions: Record<number, { endpoint: string }>;
+	/** evaluation_id → user ids ayant cliqué « J'ai pris connaissance ». */
+	evaluationReads: Record<number, number[]>;
 	nextIds: {
 		user: number;
 		catechumene: number;
@@ -444,7 +446,10 @@ function buildSeed(): DemoDb {
 	const evaluations: Evaluation[] = [
 		{ id: 1, year_id: 2, intitule: 'Évaluation de Noël', date: '2026-12-05', level_ids: [1, 2, 3, 4, 5], coefficient: 2 },
 		{ id: 2, year_id: 2, intitule: 'Contrôle de Carême', date: '2026-11-15', level_ids: [1, 2, 3, 4, 5], coefficient: 1 },
-		{ id: 3, year_id: 2, intitule: 'Évaluation de Pâques', date: '2027-03-20', level_ids: [1, 2, 3, 4, 5], coefficient: 2 }
+		{ id: 3, year_id: 2, intitule: 'Évaluation de Pâques', date: '2027-03-20', level_ids: [1, 2, 3, 4, 5], coefficient: 2 },
+		{ id: 4, year_id: 1, intitule: 'Évaluation de Noël 2025', date: '2025-12-06', level_ids: [1, 2, 3, 4, 5], coefficient: 2 },
+		{ id: 5, year_id: 1, intitule: 'Contrôle de Carême 2026', date: '2026-03-14', level_ids: [1, 2, 3, 4, 5], coefficient: 1 },
+		{ id: 6, year_id: 1, intitule: 'Évaluation de Pâques 2026', date: '2026-04-18', level_ids: [1, 2, 3, 4, 5], coefficient: 2 }
 	];
 
 	const grades: Record<number, Grade[]> = {};
@@ -464,6 +469,17 @@ function buildSeed(): DemoDb {
 		});
 		ev.notes_saisies = grades[ev.id]!.filter((x) => x.absent || x.note !== null).length;
 		ev.notes_total = activeEnrs.filter((e) => ev.level_ids.includes(e.level_id)).length;
+	}
+
+	const archivedEnrs = enrollments.filter((e) => e.year_id === 1);
+	for (const ev of evaluations.filter((e) => e.year_id === 1)) {
+		grades[ev.id] = archivedEnrs.map((e) => {
+			const absent = rand() < 0.04;
+			const note = absent ? null : Math.round((8 + rand() * 11) * 2) / 2;
+			return { enrollment_id: e.id, note, absent };
+		});
+		ev.notes_saisies = grades[ev.id]!.filter((x) => x.absent || x.note !== null).length;
+		ev.notes_total = archivedEnrs.length;
 	}
 
 	const deliberations: Record<number, DeliberationRecord> = {};
@@ -577,13 +593,14 @@ function buildSeed(): DemoDb {
 		siteResponsables: { 2: 5 },
 		tokens: {},
 		pushSubscriptions: {},
+		evaluationReads: {},
 		nextIds: {
 			user: 30,
 			catechumene: catId,
 			enrollment: enrId,
 			class: classes.length + 1,
 			session: sessionId,
-			evaluation: 4,
+			evaluation: 7,
 			notification: notifId,
 			audit: 5,
 			year: 3,
@@ -622,6 +639,7 @@ export async function loadDb(): Promise<DemoDb> {
 		try {
 			const stored = await get<DemoDb>(DB_KEY);
 			if (stored?.sites?.length && stored.catechumenes?.length) {
+				if (!stored.evaluationReads) stored.evaluationReads = {};
 				memory = stored;
 				return stored;
 			}

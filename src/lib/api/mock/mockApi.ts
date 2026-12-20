@@ -11,11 +11,14 @@ import type {
 	Classe,
 	ClosureIssue,
 	ClosureRecap,
+	CancelValidationInput,
+	ClassLockInfo,
 	CreateCatechumeneResponse,
 	CreateClassInput,
 	CreateEvaluationInput,
 	CreateSessionInput,
 	CreateUserInput,
+	CreateUserResponse,
 	CreateYearInput,
 	CureDashboard,
 	Decision,
@@ -34,8 +37,11 @@ import type {
 	SiteDashboard,
 	SyncItem,
 	SyncResult,
+	UpdateCatechumeneContactInput,
+	UpdateProfileInput,
 	User,
 	ValidationInput,
+	ValidationRecord,
 	Year,
 	YearSettings
 } from '../types';
@@ -172,6 +178,62 @@ function decisionFinale(
 	return auto;
 }
 
+function classLockReason(db: DemoDb, classId: number): string | null {
+	const cls = db.classes.find((c) => c.id === classId);
+	if (!cls) return null;
+	const year = db.years.find((y) => y.id === cls.year_id);
+	if (year?.statut === 'cloturee') return 'Année clôturée — verrouillée';
+	if (db.validations.some((v) => v.year_id === cls.year_id && v.scope === 'paroisse')) {
+		return 'Validé — verrouillé (paroisse)';
+	}
+	if (
+		db.validations.some(
+			(v) => v.year_id === cls.year_id && v.scope === 'station' && v.id === cls.site_id
+		)
+	) {
+		return 'Validé — verrouillé (station)';
+	}
+	if (
+		db.validations.some((v) => v.year_id === cls.year_id && v.scope === 'classe' && v.id === cls.id)
+	) {
+		return 'Validé — verrouillé (classe)';
+	}
+	return null;
+}
+
+function assertClassUnlocked(db: DemoDb, classId: number): void {
+	const reason = classLockReason(db, classId);
+	if (reason) throw new ApiClientError(423, reason);
+}
+
+function concernedReaderIds(db: DemoDb, ev: Evaluation): number[] {
+	const yearClasses = db.classes.filter(
+		(c) => c.year_id === ev.year_id && ev.level_ids.includes(c.level_id)
+	);
+	const ids = new Set<number>();
+	for (const c of yearClasses) {
+		if (c.catechiste_id) ids.add(c.catechiste_id);
+		const resp = db.siteResponsables[c.site_id];
+		if (resp) ids.add(resp);
+	}
+	return [...ids];
+}
+
+function enrichEvaluation(db: DemoDb, ev: Evaluation): Evaluation {
+	const concerned = concernedReaderIds(db, ev);
+	const reads = db.evaluationReads?.[ev.id] ?? [];
+	return {
+		...ev,
+		level_ids: [...ev.level_ids],
+		lus_catechistes: concerned.filter((id) => reads.includes(id)).length,
+		total_catechistes: concerned.length
+	};
+}
+
+function sortDesc<T>(items: T[], get: (item: T) => string): T[] {
+	return [...items].sort((a, b) => get(b).localeCompare(get(a)));
+}
+
 function buildResultRow(db: DemoDb, e: StoredEnrollment): ResultRow {
 	const settings = db.yearSettings[e.year_id]?.find((s) => s.level_id === e.level_id);
 	const coefSeance = settings?.coef_seance ?? 1;
@@ -217,12 +279,26 @@ function buildResultRow(db: DemoDb, e: StoredEnrollment): ResultRow {
 	};
 }
 
-function htmlBlob(title: string, body: string): Blob {
+function htmlBlob(title: string, body: string, extraCss = ''): Blob {
 	const safeTitle = escapeHtml(title);
 	const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${safeTitle}</title>
-<style>body{font-family:Georgia,serif;max-width:720px;margin:2rem auto;padding:1rem;color:#1B2430}
-h1{color:#1F3A5F} .meta{color:#6B7280;font-size:0.9rem}</style></head>
-<body><h1>${safeTitle}</h1>${body}</body></html>`;
+<style>
+body{font-family:Georgia,serif;max-width:800px;margin:2rem auto;padding:1.25rem;color:#1B2430;background:#fff}
+h1{color:#1F3A5F;margin:0 0 .25rem} .meta{color:#6B7280;font-size:0.9rem}
+table{width:100%;border-collapse:collapse;margin:1rem 0} th,td{border:1px solid #d9d1c3;padding:.45rem .6rem;text-align:left}
+th{background:#f4efe6;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}
+.badge{display:inline-block;padding:.2rem .7rem;border-radius:999px;font-weight:700}
+.admis{background:#e7f4ee;color:#2e7d5b} .refuse{background:#f8eaea;color:#b83a3a}
+.sign{margin-top:2.5rem;display:flex;justify-content:space-between;gap:2rem}
+.sign div{width:45%;border-top:1px solid #1F3A5F;padding-top:.5rem;text-align:center;font-size:.9rem}
+.print-btn{margin:1rem 0;padding:.6rem 1rem;background:#1F3A5F;color:#fff;border:0;border-radius:.6rem;cursor:pointer}
+@media print { .print-btn{display:none} body{margin:0;max-width:none} }
+${extraCss}
+</style></head>
+<body>
+<button class="print-btn" onclick="window.print()">Imprimer / Enregistrer en PDF</button>
+${body}
+</body></html>`;
 	return new Blob([html], { type: 'text/html' });
 }
 
@@ -323,6 +399,28 @@ export const mockApi: Api = {
 		user.must_change_password = false;
 		audit(db, user, 'auth.change_password');
 		await saveDb();
+	},
+
+	async updateProfile(data: UpdateProfileInput): Promise<User> {
+		await delay();
+		const db = await ready();
+		const user = requireUser(db);
+		if (!data.nom?.trim() || !data.prenoms?.trim()) {
+			throw new ApiClientError(422, 'Nom et prénoms obligatoires', {
+				nom: !data.nom?.trim() ? ['Le nom est obligatoire'] : [],
+				prenoms: !data.prenoms?.trim() ? ['Les prénoms sont obligatoires'] : []
+			});
+		}
+		user.nom = data.nom.trim();
+		user.prenoms = data.prenoms.trim();
+		const cat = db.catechumenes.find((c) => c.identifiant === user.identifiant);
+		if (cat) {
+			cat.nom = user.nom;
+			cat.prenoms = user.prenoms;
+		}
+		audit(db, user, 'auth.update_profile');
+		await saveDb();
+		return { ...user };
 	},
 
 	async getSites() {
@@ -481,7 +579,7 @@ export const mockApi: Api = {
 					message: `Présences non saisies : ${session.intitule ?? session.date}`,
 					session_id: session.id,
 					class_id: session.class_id,
-					link: `/sessions/${session.id}/presences`
+					link: `/app/presences/${session.id}`
 				});
 			}
 		}
@@ -500,7 +598,7 @@ export const mockApi: Api = {
 					code: 'notes_manquantes',
 					message: `${missing.length} note(s) manquante(s) pour « ${ev.intitule} »`,
 					evaluation_id: ev.id,
-					link: `/evaluations/${ev.id}/notes`
+					link: `/app/notes?evaluation_id=${ev.id}`
 				});
 			}
 		}
@@ -514,7 +612,7 @@ export const mockApi: Api = {
 					code: 'classe_non_validee',
 					message: `Classe non validée : ${cls.nom}`,
 					class_id: cls.id,
-					link: `/validations?class_id=${cls.id}`
+					link: `/app/validations?class_id=${cls.id}`
 				});
 			}
 		}
@@ -667,35 +765,116 @@ export const mockApi: Api = {
 			.map((u) => ({ ...u }));
 	},
 
-	async createUser(data: CreateUserInput): Promise<User> {
+	async createUser(data: CreateUserInput): Promise<CreateUserResponse> {
 		await delay();
 		const db = await ready();
 		const actor = requireUser(db);
 		if (actor.role !== 'admin' && actor.role !== 'cure') {
 			throw new ApiClientError(403, 'Accès refusé');
 		}
-		if (db.users.some((u) => u.identifiant === data.identifiant)) {
-			throw new ApiClientError(422, 'Identifiant déjà utilisé', {
-				identifiant: ['Cet identifiant existe déjà']
-			});
+		const errors: Record<string, string[]> = {};
+		if (!data.nom?.trim()) errors.nom = ['Le nom est obligatoire'];
+		if (!data.prenoms?.trim()) errors.prenoms = ['Les prénoms sont obligatoires'];
+		if (!data.identifiant?.trim()) errors.identifiant = ['L\'identifiant est obligatoire'];
+		if (data.role === 'admin' && actor.role !== 'admin') {
+			errors.role = ['Seul un administrateur peut créer un compte administrateur'];
 		}
+		const needsSite = data.role === 'responsable_local' || data.role === 'catechiste' || data.role === 'catechumene';
+		const needsClass = data.role === 'catechiste' || data.role === 'catechumene';
+		if (needsSite && !data.site_id) errors.site_id = ['Le site est obligatoire'];
+		if (needsClass && !data.class_id) errors.class_id = ['La classe est obligatoire'];
+		if (data.identifiant && db.users.some((u) => u.identifiant === data.identifiant.trim())) {
+			errors.identifiant = ['Cet identifiant existe déjà'];
+		}
+		if (data.class_id) {
+			const cls = db.classes.find((c) => c.id === data.class_id);
+			if (!cls) errors.class_id = ['Classe introuvable'];
+			else if (data.site_id && cls.site_id !== data.site_id) {
+				errors.class_id = ['La classe ne correspond pas au site sélectionné'];
+			}
+		}
+		if (Object.keys(errors).length) {
+			throw new ApiClientError(422, 'Données invalides', errors);
+		}
+
+		const identifiant = data.identifiant.trim();
 		const user: User = {
 			id: db.nextIds.user++,
-			nom: data.nom,
-			prenoms: data.prenoms,
-			identifiant: data.identifiant,
-			email: data.email,
+			nom: data.nom.trim(),
+			prenoms: data.prenoms.trim(),
+			identifiant,
+			email: data.email?.trim() || undefined,
 			role: data.role,
 			site_id: data.site_id ?? null,
 			class_id: data.class_id ?? null,
 			must_change_password: true,
 			actif: true
 		};
+		const pwd = tempPassword();
 		db.users.push(user);
-		db.passwords[user.identifiant] = tempPassword();
+		db.passwords[user.identifiant] = pwd;
+
+		if (data.role === 'catechiste' && data.class_id) {
+			const cls = db.classes.find((c) => c.id === data.class_id)!;
+			if (cls.catechiste_id && cls.catechiste_id !== user.id) {
+				const prev = db.users.find((u) => u.id === cls.catechiste_id);
+				if (prev && prev.class_id === cls.id) prev.class_id = null;
+			}
+			cls.catechiste_id = user.id;
+			user.class_id = cls.id;
+			user.site_id = cls.site_id;
+			db.assignmentHistory.push({
+				id: db.nextIds.assignment++,
+				user_id: user.id,
+				class_id: cls.id,
+				assigned_at: new Date().toISOString(),
+				assigned_by: actor.id
+			});
+		}
+
+		if (data.role === 'responsable_local' && data.site_id) {
+			db.siteResponsables[data.site_id] = user.id;
+			user.site_id = data.site_id;
+		}
+
+		if (data.role === 'catechumene' && data.class_id) {
+			const cls = db.classes.find((c) => c.id === data.class_id)!;
+			const catechumene = {
+				id: db.nextIds.catechumene++,
+				nom: user.nom,
+				prenoms: user.prenoms,
+				date_naissance: '2014-01-01',
+				lieu_naissance: '—',
+				sexe: 'M' as const,
+				contact_tuteur: '—',
+				email: user.email,
+				est_baptise: false,
+				date_bapteme: null,
+				paroisse_bapteme: null,
+				photo_url: null,
+				identifiant
+			};
+			db.catechumenes.push(catechumene);
+			const settings = db.yearSettings[cls.year_id]?.find((s) => s.level_id === cls.level_id);
+			db.enrollments.push({
+				id: db.nextIds.enrollment++,
+				catechumene_id: catechumene.id,
+				class_id: cls.id,
+				year_id: cls.year_id,
+				level_id: cls.level_id,
+				site_id: cls.site_id,
+				statut: 'active',
+				seuil_moyenne: settings?.seuil_moyenne ?? 10,
+				seuil_presence: settings?.seuil_presence ?? 75
+			});
+			user.site_id = cls.site_id;
+			user.class_id = cls.id;
+			refreshEffectifs(db);
+		}
+
 		audit(db, actor, 'user.create', user.identifiant);
 		await saveDb();
-		return { ...user };
+		return { user: { ...user }, mot_de_passe_temporaire: pwd };
 	},
 
 	async updateUser(id, data) {
@@ -904,6 +1083,46 @@ export const mockApi: Api = {
 		requireUser(db);
 		const c = db.catechumenes.find((x) => x.id === id);
 		if (!c) throw new ApiClientError(404, 'Catéchumène introuvable');
+		const user = requireUser(db);
+		if (user.role === 'catechiste') {
+			const ok = getStoredEnrollments(db).some(
+				(e) => e.catechumene_id === id && e.class_id === user.class_id
+			);
+			if (!ok) throw new ApiClientError(403, 'Accès refusé');
+		} else if (user.role === 'responsable_local') {
+			const ok = getStoredEnrollments(db).some(
+				(e) => e.catechumene_id === id && e.site_id === user.site_id
+			);
+			if (!ok) throw new ApiClientError(403, 'Accès refusé');
+		} else if (user.role === 'catechumene' && user.identifiant !== c.identifiant) {
+			throw new ApiClientError(403, 'Accès refusé');
+		}
+		return { ...c };
+	},
+
+	async updateCatechumeneContact(id: number, data: UpdateCatechumeneContactInput) {
+		await delay();
+		const db = await ready();
+		const user = requireUser(db);
+		const c = db.catechumenes.find((x) => x.id === id);
+		if (!c) throw new ApiClientError(404, 'Catéchumène introuvable');
+		if (user.role === 'catechiste') {
+			const enr = getStoredEnrollments(db).find(
+				(e) => e.catechumene_id === id && e.class_id === user.class_id
+			);
+			if (!enr) throw new ApiClientError(403, 'Accès refusé');
+		} else if (user.role === 'responsable_local') {
+			const enr = getStoredEnrollments(db).find(
+				(e) => e.catechumene_id === id && e.site_id === user.site_id
+			);
+			if (!enr) throw new ApiClientError(403, 'Accès refusé');
+		} else if (user.role !== 'cure' && user.role !== 'admin') {
+			throw new ApiClientError(403, 'Accès refusé');
+		}
+		if (data.contact_tuteur !== undefined) c.contact_tuteur = data.contact_tuteur;
+		if (data.email !== undefined) c.email = data.email;
+		audit(db, user, 'catechumene.contact', c.identifiant);
+		await saveDb();
 		return { ...c };
 	},
 
@@ -911,9 +1130,16 @@ export const mockApi: Api = {
 		await delay();
 		const db = await ready();
 		requireUser(db);
-		return getStoredEnrollments(db)
-			.filter((e) => e.catechumene_id === id)
-			.map((e) => buildResultRow(db, e));
+		return sortDesc(
+			getStoredEnrollments(db)
+				.filter((e) => e.catechumene_id === id)
+				.map((e) => buildResultRow(db, e)),
+			(r) => String(r.enrollment_id).padStart(8, '0')
+		).sort((a, b) => {
+			const ya = db.classes.find((c) => c.id === a.class_id)?.year_id ?? 0;
+			const yb = db.classes.find((c) => c.id === b.class_id)?.year_id ?? 0;
+			return yb - ya;
+		});
 	},
 
 	async transferEnrollment(id, classId, motif) {
@@ -949,7 +1175,7 @@ export const mockApi: Api = {
 				if (params.to && s.date > params.to) return false;
 				return true;
 			})
-			.sort((a, b) => a.date.localeCompare(b.date))
+			.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
 			.map((s) => ({ ...s }));
 	},
 
@@ -985,6 +1211,16 @@ export const mockApi: Api = {
 		const user = requireUser(db);
 		const session = db.sessions.find((s) => s.id === sessionId);
 		if (!session) throw new ApiClientError(404, 'Séance introuvable');
+		assertClassUnlocked(db, session.class_id);
+		if (user.role === 'catechiste' && user.class_id && session.class_id !== user.class_id) {
+			throw new ApiClientError(403, 'Accès refusé');
+		}
+		if (user.role === 'responsable_local') {
+			throw new ApiClientError(403, 'Le responsable local consulte les présences en lecture seule');
+		}
+		if (user.role !== 'catechiste' && user.role !== 'cure' && user.role !== 'admin') {
+			throw new ApiClientError(403, 'Accès refusé');
+		}
 
 		for (const item of items) {
 			if (item.statut === 'absent_justifie' && !item.motif?.trim()) {
@@ -1028,7 +1264,7 @@ export const mockApi: Api = {
 				});
 			}
 		}
-		return result.sort((a, b) => a.date.localeCompare(b.date));
+		return result.sort((a, b) => b.date.localeCompare(a.date) || b.session_id - a.session_id);
 	},
 
 	async getAttendanceGrid(classId): Promise<AttendanceGrid> {
@@ -1037,7 +1273,7 @@ export const mockApi: Api = {
 		requireUser(db);
 		const sessions = db.sessions
 			.filter((s) => s.class_id === classId)
-			.sort((a, b) => a.date.localeCompare(b.date));
+			.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
 		const enrs = getStoredEnrollments(db).filter(
 			(e) => e.class_id === classId && e.statut === 'active'
 		);
@@ -1069,7 +1305,24 @@ export const mockApi: Api = {
 				if (params.level_id !== undefined && !ev.level_ids.includes(params.level_id)) return false;
 				return true;
 			})
-			.map((ev) => ({ ...ev, level_ids: [...ev.level_ids] }));
+			.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
+			.map((ev) => enrichEvaluation(db, ev));
+	},
+
+	async acknowledgeEvaluation(evaluationId: number) {
+		await delay();
+		const db = await ready();
+		const user = requireUser(db);
+		const ev = db.evaluations.find((e) => e.id === evaluationId);
+		if (!ev) throw new ApiClientError(404, 'Évaluation introuvable');
+		if (!db.evaluationReads) db.evaluationReads = {};
+		const list = db.evaluationReads[evaluationId] ?? (db.evaluationReads[evaluationId] = []);
+		if (!list.includes(user.id)) list.push(user.id);
+		for (const n of db.notifications[user.id] ?? []) {
+			if (n.evaluation_id === evaluationId) n.lu = true;
+		}
+		audit(db, user, 'evaluation.acknowledge', String(evaluationId));
+		await saveDb();
 	},
 
 	async createEvaluation(data: CreateEvaluationInput): Promise<Evaluation> {
@@ -1177,6 +1430,7 @@ export const mockApi: Api = {
 		const user = requireUser(db);
 		const ev = db.evaluations.find((e) => e.id === evaluationId);
 		if (!ev) throw new ApiClientError(404, 'Évaluation introuvable');
+		assertClassUnlocked(db, classId);
 
 		for (const item of items) {
 			if (!item.absent && item.note !== null) {
@@ -1230,14 +1484,14 @@ export const mockApi: Api = {
 				});
 			}
 		}
-		return result.sort((a, b) => a.date.localeCompare(b.date));
+		return result.sort((a, b) => b.date.localeCompare(a.date) || b.evaluation_id - a.evaluation_id);
 	},
 
 	async getNotifications() {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
-		return [...(db.notifications[user.id] ?? [])];
+		return sortDesc([...(db.notifications[user.id] ?? [])], (n) => n.date);
 	},
 
 	async markNotificationRead(id) {
@@ -1246,7 +1500,13 @@ export const mockApi: Api = {
 		const user = requireUser(db);
 		const list = db.notifications[user.id] ?? [];
 		const n = list.find((x) => x.id === id);
-		if (n) n.lu = true;
+		if (n) {
+			n.lu = true;
+			if (n.evaluation_id) {
+				const list = db.evaluationReads[n.evaluation_id] ?? (db.evaluationReads[n.evaluation_id] = []);
+				if (!list.includes(user.id)) list.push(user.id);
+			}
+		}
 		await saveDb();
 	},
 
@@ -1280,6 +1540,7 @@ export const mockApi: Api = {
 		if (user.role !== 'directeur') throw new ApiClientError(403, 'Accès refusé');
 		const e = getStoredEnrollments(db).find((x) => x.id === enrollmentId);
 		if (!e) throw new ApiClientError(404, 'Inscription introuvable');
+		assertClassUnlocked(db, e.class_id);
 		const row = buildResultRow(db, e);
 		if (data.decision !== row.decision_auto && !data.motif?.trim()) {
 			throw new ApiClientError(422, 'Motif obligatoire en cas de modification', {
@@ -1312,6 +1573,7 @@ export const mockApi: Api = {
 		}
 		const e = getStoredEnrollments(db).find((x) => x.id === enrollmentId);
 		if (!e) throw new ApiClientError(404, 'Inscription introuvable');
+		assertClassUnlocked(db, e.class_id);
 		db.deliberations[enrollmentId] = {
 			...(db.deliberations[enrollmentId] ?? {
 				decision_comite: null,
@@ -1343,6 +1605,54 @@ export const mockApi: Api = {
 		await saveDb();
 	},
 
+	async getValidations(yearId: number): Promise<ValidationRecord[]> {
+		await delay();
+		const db = await ready();
+		requireUser(db);
+		return db.validations.filter((v) => v.year_id === yearId).map((v) => ({ ...v }));
+	},
+
+	async cancelValidation(data: CancelValidationInput) {
+		await delay();
+		const db = await ready();
+		const user = requireUser(db);
+		if (user.role !== 'cure') throw new ApiClientError(403, 'Accès refusé');
+		if (!data.motif?.trim()) {
+			throw new ApiClientError(422, 'Motif obligatoire', {
+				motif: ['Le motif est obligatoire pour annuler une validation']
+			});
+		}
+		const year = db.years.find((y) => y.id === data.year_id);
+		if (year?.statut === 'cloturee') {
+			throw new ApiClientError(422, 'Impossible d\'annuler une validation après clôture');
+		}
+		db.validations = db.validations.filter(
+			(v) => !(v.scope === data.scope && v.id === data.id && v.year_id === data.year_id)
+		);
+		audit(db, user, 'validation.cancel', `${data.scope}:${data.id}: ${data.motif}`);
+		await saveDb();
+	},
+
+	async getClassLock(classId: number): Promise<ClassLockInfo> {
+		await delay();
+		const db = await ready();
+		requireUser(db);
+		const reason = classLockReason(db, classId);
+		return { locked: !!reason, reason };
+	},
+
+	async putCureDecisionsBatch(enrollmentIds, data) {
+		for (const id of enrollmentIds) {
+			await mockApi.putCureDecision(id, data);
+		}
+	},
+
+	async putDeliberationsBatch(enrollmentIds, data) {
+		for (const id of enrollmentIds) {
+			await mockApi.putDeliberation(id, data);
+		}
+	},
+
 	async confirmAutoDecisions(enrollmentIds, date_reunion) {
 		await delay();
 		const db = await ready();
@@ -1351,6 +1661,7 @@ export const mockApi: Api = {
 		for (const id of enrollmentIds) {
 			const e = getStoredEnrollments(db).find((x) => x.id === id);
 			if (!e) continue;
+			assertClassUnlocked(db, e.class_id);
 			const row = buildResultRow(db, e);
 			db.deliberations[id] = {
 				...(db.deliberations[id] ?? { decision_comite: null, decision_cure: null }),
@@ -1493,6 +1804,7 @@ export const mockApi: Api = {
 				return {
 					catechiste: cat ? `${cat.prenoms} ${cat.nom}` : 'Non assigné',
 					class_id: c.id,
+					level_id: c.level_id,
 					manquants
 				};
 			})
@@ -1525,7 +1837,9 @@ export const mockApi: Api = {
 				.sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
 
 		const seances_a_saisir = classe
-			? db.sessions.filter((s) => s.class_id === classe.id && !s.presences_saisies)
+			? db.sessions
+					.filter((s) => s.class_id === classe.id && !s.presences_saisies)
+					.sort((a, b) => b.date.localeCompare(a.date))
 			: [];
 
 		const alertes_absenteisme: CatechisteDashboard['alertes_absenteisme'] = [];
@@ -1648,14 +1962,64 @@ export const mockApi: Api = {
 		requireUser(db);
 		const e = getStoredEnrollments(db).find((x) => x.id === enrollmentId);
 		if (!e) throw new ApiClientError(404, 'Inscription introuvable');
-		const row = buildResultRow(db, e);
 		const year = db.years.find((y) => y.id === e.year_id);
+		if (year?.statut !== 'cloturee') {
+			throw new ApiClientError(422, 'Le bulletin est disponible dès que le Curé clôture l\'année');
+		}
+		const row = buildResultRow(db, e);
+		const cat = db.catechumenes.find((c) => c.id === e.catechumene_id)!;
+		const cls = db.classes.find((c) => c.id === e.class_id)!;
+		const site = db.sites.find((s) => s.id === e.site_id);
+		const catechiste = db.users.find((u) => u.id === cls.catechiste_id);
+		const grades = await mockApi.getGrades(enrollmentId);
+		const attendances = db.sessions.filter((s) => s.class_id === e.class_id);
+		let presents = 0;
+		let absents = 0;
+		let justifies = 0;
+		for (const s of attendances) {
+			const att = (db.attendances[s.id] ?? []).find((a) => a.enrollment_id === e.id);
+			if (!att) continue;
+			if (att.statut === 'present') presents++;
+			else if (att.statut === 'absent') absents++;
+			else justifies++;
+		}
+		const gradeRows = grades
+			.map(
+				(g) =>
+					`<tr><td>${escapeHtml(g.intitule)}</td><td>${escapeHtml(g.coefficient)}</td><td>${
+						g.absent ? 'Absent' : escapeHtml(g.note ?? '—')
+					}</td></tr>`
+			)
+			.join('');
+		const decisionLabel = row.decision_finale === 'admis' ? 'Admis' : 'Refusé';
+		const decisionClass = row.decision_finale === 'admis' ? 'admis' : 'refuse';
 		return htmlBlob(
 			'Bulletin de catéchèse',
-			`<p class="meta">${escapeHtml(year?.libelle ?? '')} — ${escapeHtml(row.catechumene.prenoms)} ${escapeHtml(row.catechumene.nom)}</p>
-			<p>Moyenne : <strong>${escapeHtml(row.moyenne ?? '—')}</strong> / 20</p>
-			<p>Présence : <strong>${escapeHtml(row.taux_presence)} %</strong></p>
-			<p>Décision : <strong>${escapeHtml(row.decision_finale)}</strong></p>`
+			`<header>
+				<p class="meta">Paroisse Saint-Joseph · ${escapeHtml(site?.nom ?? '')}</p>
+				<h1>Bulletin de catéchèse</h1>
+				<p class="meta">Année pastorale ${escapeHtml(year?.libelle ?? '')}</p>
+			</header>
+			<section>
+				<p><strong>${escapeHtml(cat.prenoms)} ${escapeHtml(cat.nom)}</strong> · ${escapeHtml(cat.identifiant)}</p>
+				<p class="meta">${escapeHtml(cls.nom)} · Catéchiste : ${escapeHtml(
+					catechiste ? `${catechiste.prenoms} ${catechiste.nom}` : '—'
+				)}</p>
+			</section>
+			<h2>Notes</h2>
+			<table>
+				<thead><tr><th>Évaluation</th><th>Coefficient</th><th>Note / 20</th></tr></thead>
+				<tbody>${gradeRows || '<tr><td colspan="3">Aucune note</td></tr>'}</tbody>
+			</table>
+			<p>Moyenne pondérée : <strong>${escapeHtml(row.moyenne ?? '—')}</strong> / 20</p>
+			<h2>Présences</h2>
+			<p>Présents : <strong>${presents}</strong> · Absents non justifiés : <strong>${absents}</strong> · Absents justifiés : <strong>${justifies}</strong></p>
+			<p>Taux de présence : <strong>${escapeHtml(row.taux_presence)} %</strong></p>
+			<p>Décision finale : <span class="badge ${decisionClass}">${decisionLabel}</span></p>
+			<div class="sign">
+				<div>Signature du Curé</div>
+				<div>Cachet de la paroisse</div>
+			</div>`
 		);
 	},
 
@@ -1738,6 +2102,7 @@ export const mockApi: Api = {
 		if (params.to) {
 			list = list.filter((l) => l.created_at <= params.to!);
 		}
+		list.sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
 		const total = list.length;
 		const start = (page - 1) * per_page;
 		return {
@@ -1746,18 +2111,21 @@ export const mockApi: Api = {
 		};
 	},
 
-	async sendReminder(classId) {
+	async sendReminder(classId, sessionId?) {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
 		const cls = db.classes.find((c) => c.id === classId);
 		const targetId = cls?.catechiste_id ?? undefined;
+		const session = sessionId ? db.sessions.find((s) => s.id === sessionId) : undefined;
 		if (targetId) {
 			const list = db.notifications[targetId] ?? (db.notifications[targetId] = []);
 			list.unshift({
 				id: db.nextIds.notification++,
 				titre: 'Relance',
-				message: 'Merci de compléter vos saisies en attente.',
+				message: session
+					? `Merci de saisir les présences de « ${session.intitule ?? session.date} ».`
+					: 'Merci de compléter vos saisies en attente.',
 				type: 'systeme',
 				date: new Date().toISOString().slice(0, 10),
 				lu: false
