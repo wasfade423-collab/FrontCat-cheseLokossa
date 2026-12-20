@@ -69,7 +69,6 @@
 	}
 
 	const classById = $derived(new Map(classes.map((c) => [c.id, c])));
-	const siteName = $derived(new Map(sites.map((s) => [s.id, s.nom])));
 	const userName = $derived(new Map(users.map((u) => [u.id, `${u.prenoms} ${u.nom}`])));
 
 	const filtered = $derived(
@@ -202,7 +201,6 @@
 							{formatDate(s.date)} · {s.type === 'messe' ? 'Messe' : 'Séance'}
 							{#if cls} · {cls.nom}{/if}
 							{#if cls?.catechiste_id} · {userName.get(cls.catechiste_id)}{/if}
-							{#if cls} · {siteName.get(cls.site_id)}{/if}
 						</p>
 					</a>
 					<div class="flex items-center gap-2">
@@ -218,7 +216,9 @@
 							<Button variant="secondary" onclick={() => remind(s)}>Relancer</Button>
 						{/if}
 						<a href={'/app/presences/' + s.id}>
-							<Button variant="secondary">{isCure ? 'Saisir' : 'Voir'}</Button>
+							<Button variant="secondary"
+								>{isCure ? (s.presences_saisies ? 'Corriger' : 'Saisir') : 'Voir'}</Button
+							>
 						</a>
 					</div>
 				</div>

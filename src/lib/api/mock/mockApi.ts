@@ -1566,21 +1566,22 @@ export const mockApi: Api = {
 		const db = await ready();
 		const user = requireUser(db);
 		if (user.role !== 'cure') throw new ApiClientError(403, 'Accès refusé');
-		if (!data.motif?.trim()) {
-			throw new ApiClientError(422, 'Motif obligatoire', {
-				motif: ['Le motif est obligatoire pour un recalage']
-			});
-		}
 		const e = getStoredEnrollments(db).find((x) => x.id === enrollmentId);
 		if (!e) throw new ApiClientError(404, 'Inscription introuvable');
 		assertClassUnlocked(db, e.class_id);
+		const row = buildResultRow(db, e);
+		if (data.decision !== row.decision_auto && !data.motif?.trim()) {
+			throw new ApiClientError(422, 'Motif obligatoire en cas de modification', {
+				motif: ['Le motif est obligatoire']
+			});
+		}
 		db.deliberations[enrollmentId] = {
 			...(db.deliberations[enrollmentId] ?? {
 				decision_comite: null,
 				decision_cure: null
 			}),
 			decision_cure: data.decision,
-			motif_cure: data.motif
+			motif_cure: data.motif?.trim() || null
 		};
 		audit(db, user, 'cure.decision', String(enrollmentId));
 		await saveDb();
