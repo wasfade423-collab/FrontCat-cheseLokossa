@@ -204,6 +204,7 @@ export interface SiteDashboard {
 	saisies_manquantes: {
 		catechiste: string;
 		class_id: number;
+		level_id?: number;
 		manquants: number;
 	}[];
 	resultats_provisoires: {
@@ -399,6 +400,38 @@ export interface CreateUserInput {
 	class_id?: number | null;
 }
 
+export interface CreateUserResponse {
+	user: User;
+	mot_de_passe_temporaire: string;
+}
+
+export interface UpdateProfileInput {
+	nom: string;
+	prenoms: string;
+}
+
+export interface ValidationRecord {
+	scope: 'classe' | 'station' | 'paroisse';
+	id: number;
+	year_id: number;
+	validated_at: string;
+	user_id: number;
+}
+
+export interface CancelValidationInput extends ValidationInput {
+	motif: string;
+}
+
+export interface UpdateCatechumeneContactInput {
+	contact_tuteur?: string;
+	email?: string;
+}
+
+export interface ClassLockInfo {
+	locked: boolean;
+	reason?: string | null;
+}
+
 export interface ValidationInput {
 	scope: 'classe' | 'station' | 'paroisse';
 	id: number;
@@ -418,6 +451,7 @@ export interface Api {
 	logout(): Promise<void>;
 	me(): Promise<User>;
 	changePassword(currentPassword: string, newPassword: string): Promise<void>;
+	updateProfile(data: UpdateProfileInput): Promise<User>;
 
 	getSites(): Promise<Site[]>;
 	getLevels(): Promise<Level[]>;
@@ -441,7 +475,7 @@ export interface Api {
 	updateClass(id: number, data: Partial<CreateClassInput>): Promise<Classe>;
 
 	getUsers(params?: { role?: Role; site_id?: number }): Promise<User[]>;
-	createUser(data: CreateUserInput): Promise<User>;
+	createUser(data: CreateUserInput): Promise<CreateUserResponse>;
 	updateUser(id: number, data: Partial<CreateUserInput & { actif?: boolean }>): Promise<User>;
 	resetPassword(userId: number): Promise<{ mot_de_passe_temporaire: string }>;
 	assignCatechiste(userId: number, classId: number): Promise<Classe>;
@@ -463,6 +497,7 @@ export interface Api {
 		per_page?: number;
 	}): Promise<PaginatedResponse<Enrollment>>;
 	getCatechumene(id: number): Promise<Catechumene>;
+	updateCatechumeneContact(id: number, data: UpdateCatechumeneContactInput): Promise<Catechumene>;
 	getCatechumeneHistory(id: number): Promise<ResultRow[]>;
 	transferEnrollment(id: number, classId: number, motif: string): Promise<Enrollment>;
 
@@ -484,6 +519,7 @@ export interface Api {
 	getAttendanceGrid(classId: number): Promise<AttendanceGrid>;
 
 	getEvaluations(params?: { year_id?: number; level_id?: number }): Promise<Evaluation[]>;
+	acknowledgeEvaluation(evaluationId: number): Promise<void>;
 	createEvaluation(data: CreateEvaluationInput): Promise<Evaluation>;
 	updateEvaluation(id: number, data: Partial<CreateEvaluationInput>): Promise<Evaluation>;
 	deleteEvaluation(id: number): Promise<void>;
@@ -516,7 +552,18 @@ export interface Api {
 		data: { decision: Decision; motif: string }
 	): Promise<ResultRow>;
 	validateScope(data: ValidationInput): Promise<void>;
+	getValidations(yearId: number): Promise<ValidationRecord[]>;
+	cancelValidation(data: CancelValidationInput): Promise<void>;
+	getClassLock(classId: number): Promise<ClassLockInfo>;
 	confirmAutoDecisions(enrollmentIds: number[], date_reunion: string): Promise<void>;
+	putCureDecisionsBatch(
+		enrollmentIds: number[],
+		data: { decision: Decision; motif: string }
+	): Promise<void>;
+	putDeliberationsBatch(
+		enrollmentIds: number[],
+		data: { decision: Decision; motif?: string; date_reunion: string }
+	): Promise<void>;
 	publishDecisions(yearId: number): Promise<void>;
 
 	getCureDashboard(): Promise<CureDashboard>;
@@ -545,7 +592,7 @@ export interface Api {
 		per_page?: number;
 	}): Promise<PaginatedResponse<AuditLog>>;
 
-	sendReminder(classId: number): Promise<void>;
+	sendReminder(classId: number, sessionId?: number): Promise<void>;
 
 	resetDemoData(): Promise<void>;
 }

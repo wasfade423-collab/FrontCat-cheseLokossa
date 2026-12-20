@@ -11,6 +11,7 @@
 	import Input from '#lib/components/ui/Input.svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { formatPercent } from '#lib/utils/format';
+
 	let rows = $state<ResultRow[]>([]);
 	let sites = $state<Site[]>([]);
 	let tab = $state('paroisse');
@@ -19,56 +20,204 @@
 	let selected = $state<ResultRow | null>(null);
 	let drawer = $state(false);
 	let modal = $state(false);
-	let decision = $state<'admis'|'refuse'>('admis');
+	let decision = $state<'admis' | 'refuse'>('admis');
 	let motif = $state('');
-	let date_reunion = $state(new Date().toISOString().slice(0,10));
-	let mode = $state<'comite'|'cure'>('comite');
+	let date_reunion = $state(new Date().toISOString().slice(0, 10));
+	let mode = $state<'comite' | 'cure'>('comite');
+	let selectedIds = $state<number[]>([]);
+	let batchKind = $state<'admis' | 'refuse' | 'auto' | null>(null);
+	let locks = $state<Record<number, boolean>>({});
+
+	const isResp = $derived(auth.user?.role === 'responsable_local');
+	const canDecide = $derived(auth.user?.role === 'directeur' || auth.user?.role === 'cure');
+
 	async function load() {
 		sites = await api.getSites();
-		const site_id = auth.user?.role === 'responsable_local' ? (auth.user.site_id ?? undefined) : tab.startsWith('site-') ? Number(tab.slice(5)) : undefined;
-		rows = await api.getResults({ year_id: 2, site_id, level_id: level === '0' ? undefined : Number(level) });
+		if (isResp && auth.user?.site_id) tab = 'site-' + auth.user.site_id;
+		const site_id = isResp
+			? (auth.user?.site_id ?? undefined)
+			: tab.startsWith('site-')
+				? Number(tab.slice(5))
+				: undefined;
+		rows = await api.getResults({
+			year_id: 2,
+			site_id,
+			level_id: level === '0' ? undefined : Number(level)
+		});
+		const classIds = [...new Set(rows.map((r) => r.class_id))];
+		const entries = await Promise.all(classIds.map(async (id) => [id, (await api.getClassLock(id)).locked] as const));
+		locks = Object.fromEntries(entries);
 	}
-	const filtered = $derived(rows.filter((r) => {
-		const n = (r.catechumene.prenoms + ' ' + r.catechumene.nom).toLowerCase();
-		return !q || n.includes(q.toLowerCase());
-	}));
-	function openAction(row: ResultRow, m: 'comite'|'cure') {
-		selected = row; mode = m; decision = row.decision_finale === 'admis' ? 'refuse' : 'admis'; motif = ''; modal = true;
+
+	const tabs = $derived.by(() => {
+		if (isResp && auth.user?.site_id) {
+			const site = sites.find((s) => s.id === auth.user?.site_id);
+			return [{ id: 'site-' + auth.user.site_id, label: site?.nom ?? 'Ma station' }];
+		}
+		return [
+			{ id: 'paroisse', label: 'Paroisse' },
+			...sites.filter((s) => !s.est_paroisse).map((s) => ({ id: 'site-' + s.id, label: s.nom }))
+		];
+	});
+
+	const filtered = $derived(
+		rows.filter((r) => {
+			const n = (r.catechumene.prenoms + ' ' + r.catechumene.nom).toLowerCase();
+			return !q || n.includes(q.toLowerCase());
+		})
+	);
+
+	const allSelected = $derived(filtered.length > 0 && filtered.every((r) => selectedIds.includes(r.enrollment_id)));
+
+	function toggleAll() {
+		selectedIds = allSelected ? [] : filtered.map((r) => r.enrollment_id);
 	}
+
+	function toggleOne(id: number) {
+		selectedIds = selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id];
+	}
+
+	function openAction(row: ResultRow, m: 'comite' | 'cure', d: 'admis' | 'refuse') {
+		if (locks[row.class_id]) {
+			ui.toast('Validé — verrouillé', 'warning');
+			return;
+		}
+		selected = row;
+		mode = m;
+		decision = d;
+		motif = '';
+		batchKind = null;
+		modal = true;
+	}
+
+	function openBatch(kind: 'admis' | 'refuse' | 'auto') {
+		if (!selectedIds.length) {
+			ui.toast('Sélectionnez au moins un catéchumène', 'warning');
+			return;
+		}
+		batchKind = kind;
+		selected = null;
+		decision = kind === 'refuse' ? 'refuse' : 'admis';
+		motif = '';
+		mode = auth.user?.role === 'cure' ? 'cure' : 'comite';
+		modal = true;
+	}
+
 	async function apply() {
-		if (!selected) return;
 		try {
-			if (mode === 'comite') await api.putDeliberation(selected.enrollment_id, { decision, motif, date_reunion });
-			else await api.putCureDecision(selected.enrollment_id, { decision, motif });
-			ui.toast('Décision enregistrée', 'success');
-			modal = false; await load();
-		} catch (e) { ui.toast(e instanceof Error ? e.message : 'Erreur', 'error'); }
+			if (batchKind) {
+				if (batchKind === 'auto') {
+					await api.confirmAutoDecisions(selectedIds, date_reunion);
+				} else if (mode === 'cure') {
+					if (!motif.trim()) {
+						ui.toast('Le motif est obligatoire', 'error');
+						return;
+					}
+					await api.putCureDecisionsBatch(selectedIds, { decision: batchKind, motif });
+				} else {
+					await api.putDeliberationsBatch(selectedIds, {
+						decision: batchKind,
+						motif,
+						date_reunion
+					});
+				}
+				ui.toast('Décisions enregistrées', 'success');
+				selectedIds = [];
+			} else if (selected) {
+				if (mode === 'cure' && !motif.trim()) {
+					ui.toast('Le motif est obligatoire', 'error');
+					return;
+				}
+				if (mode === 'comite') await api.putDeliberation(selected.enrollment_id, { decision, motif, date_reunion });
+				else await api.putCureDecision(selected.enrollment_id, { decision, motif });
+				ui.toast('Décision enregistrée', 'success');
+			}
+			modal = false;
+			await load();
+		} catch (e) {
+			ui.toast(e instanceof Error ? e.message : 'Erreur', 'error');
+		}
 	}
-	$effect(() => { void tab; void level; void load(); });
+
+	$effect(() => {
+		void tab;
+		void level;
+		void load();
+	});
 </script>
+
 <div class="page space-y-4">
 	<h1 class="font-serif text-2xl text-[var(--color-primary)]">Résultats & délibération</h1>
-	<Tabs bind:value={tab} tabs={[{id:'paroisse',label:'Paroisse'}, ...sites.filter(s=>!s.est_paroisse).map(s=>({id:'site-'+s.id,label:s.nom}))]} />
+	{#if !isResp}
+		<Tabs bind:value={tab} {tabs} />
+	{/if}
 	<div class="flex flex-wrap gap-2">
-		{#each ['0','1','2','3','4','5'] as l}
-			<button class="min-h-10 rounded-xl px-3 text-sm font-semibold {level===l?'bg-[var(--color-primary)] text-white':'bg-[var(--color-primary-50)] text-[var(--color-primary)]'}" onclick={() => (level=l)}>{l==='0'?'Tous':'N'+l}</button>
+		{#each ['0', '1', '2', '3', '4', '5'] as l}
+			<button
+				class="min-h-10 rounded-xl px-3 text-sm font-semibold {level === l
+					? 'bg-[var(--color-primary)] text-white'
+					: 'bg-[var(--color-primary-50)] text-[var(--color-primary)]'}"
+				onclick={() => (level = l)}>{l === '0' ? 'Tous' : 'N' + l}</button
+			>
 		{/each}
 	</div>
 	<SearchInput bind:value={q} />
 	{#if auth.user?.role === 'directeur'}
 		<div class="flex flex-wrap gap-2">
-			<Button variant="secondary" onclick={async () => { await api.confirmAutoDecisions(filtered.map(r=>r.enrollment_id), date_reunion); ui.toast('Décisions auto confirmées', 'success'); await load(); }}>Confirmer les décisions automatiques</Button>
-			<Button onclick={async () => { await api.publishDecisions(2); ui.toast('Décisions publiées', 'success'); }}>Publier les décisions</Button>
+			<Button
+				variant="secondary"
+				onclick={async () => {
+					await api.confirmAutoDecisions(
+						filtered.map((r) => r.enrollment_id),
+						date_reunion
+					);
+					ui.toast('Décisions auto confirmées', 'success');
+					await load();
+				}}>Confirmer les décisions automatiques</Button
+			>
+			<Button
+				onclick={async () => {
+					await api.publishDecisions(2);
+					ui.toast('Décisions publiées', 'success');
+				}}>Publier les décisions</Button
+			>
 		</div>
 	{/if}
+
+	{#if canDecide}
+		<div
+			class="sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--surface-glass)] p-3 backdrop-blur-md"
+		>
+			<label class="flex items-center gap-2 text-sm font-medium">
+				<input type="checkbox" checked={allSelected} onchange={toggleAll} />
+				Tout sélectionner
+			</label>
+			<Button variant="success" onclick={() => openBatch('admis')}>Admettre la sélection</Button>
+			<Button variant="danger" onclick={() => openBatch('refuse')}>Refuser la sélection</Button>
+			<Button variant="secondary" onclick={() => openBatch('auto')}
+				>Confirmer la décision automatique pour la sélection</Button
+			>
+		</div>
+	{/if}
+
 	<div class="space-y-2">
-		{#each filtered as r}
+		{#each filtered as r (r.enrollment_id)}
 			<div class="card-surface p-4">
 				<div class="flex flex-wrap items-start justify-between gap-3">
-					<button class="text-left" onclick={() => { selected = r; drawer = true; }}>
-						<p class="font-semibold">{r.catechumene.prenoms} {r.catechumene.nom}</p>
-						<p class="text-sm text-[var(--color-muted)]">Moy. {r.moyenne ?? '—'} · {formatPercent(r.taux_presence)}</p>
-					</button>
+					<div class="flex items-start gap-3">
+						{#if canDecide}
+							<input
+								type="checkbox"
+								class="mt-1"
+								checked={selectedIds.includes(r.enrollment_id)}
+								onchange={() => toggleOne(r.enrollment_id)}
+							/>
+						{/if}
+						<button class="text-left" onclick={() => { selected = r; drawer = true; }}>
+							<p class="font-semibold">{r.catechumene.prenoms} {r.catechumene.nom}</p>
+							<p class="text-sm text-[var(--color-muted)]">Moy. {r.moyenne ?? '—'} · {formatPercent(r.taux_presence)}</p>
+						</button>
+					</div>
 					<div class="flex flex-wrap gap-2">
 						<DecisionBadge decision={r.decision_auto} />
 						<DecisionBadge decision={r.decision_comite} />
@@ -77,12 +226,17 @@
 						<DecisionBadge decision={r.decision_finale} modifiedByCure={!!r.decision_cure} />
 					</div>
 				</div>
+				{#if locks[r.class_id]}
+					<p class="mt-2 text-xs font-semibold text-[var(--color-warning)]">Validé — verrouillé</p>
+				{/if}
 				<div class="mt-3 flex flex-wrap gap-2">
 					{#if auth.user?.role === 'directeur'}
-						<Button variant="secondary" onclick={() => openAction(r, 'comite')}>Admettre / Refuser</Button>
+						<Button variant="success" onclick={() => openAction(r, 'comite', 'admis')}>Admis</Button>
+						<Button variant="danger" onclick={() => openAction(r, 'comite', 'refuse')}>Refusé</Button>
 					{/if}
 					{#if auth.user?.role === 'cure'}
-						<Button variant="accent" onclick={() => openAction(r, 'cure')}>Recaler</Button>
+						<Button variant="success" onclick={() => openAction(r, 'cure', 'admis')}>Admis</Button>
+						<Button variant="danger" onclick={() => openAction(r, 'cure', 'refuse')}>Refusé</Button>
 					{/if}
 				</div>
 			</div>
@@ -92,14 +246,30 @@
 <Drawer bind:open={drawer} title="Timeline des décisions">
 	{#if selected}<DecisionTimeline row={selected} />{/if}
 </Drawer>
-<Modal bind:open={modal} title={mode === 'cure' ? 'Recaler' : 'Décision du comité'}>
+<Modal
+	bind:open={modal}
+	title={batchKind
+		? 'Décision groupée'
+		: mode === 'cure'
+			? decision === 'admis'
+				? 'Admettre'
+				: 'Refuser'
+			: 'Décision du comité'}
+>
 	<div class="space-y-3">
-		<div class="flex gap-2">
-			<Button variant={decision==='admis'?'primary':'secondary'} onclick={() => (decision='admis')}>Admis</Button>
-			<Button variant={decision==='refuse'?'danger':'secondary'} onclick={() => (decision='refuse')}>Refusé</Button>
-		</div>
-		{#if mode === 'comite'}<Input label="Date de réunion" type="date" bind:value={date_reunion} required />{/if}
-		<Input label="Motif" bind:value={motif} required />
+		{#if !batchKind}
+			<p class="text-sm text-[var(--color-muted)]">
+				Décision : <strong>{decision === 'admis' ? 'Admis' : 'Refusé'}</strong>
+			</p>
+		{:else}
+			<p class="text-sm text-[var(--color-muted)]">{selectedIds.length} catéchumène(s) sélectionné(s)</p>
+		{/if}
+		{#if mode === 'comite' || batchKind === 'auto'}
+			<Input label="Date de réunion" type="date" bind:value={date_reunion} required />
+		{/if}
+		{#if batchKind !== 'auto'}
+			<Input label="Motif" bind:value={motif} required={mode === 'cure' || !!batchKind} />
+		{/if}
 		<Button class="w-full" onclick={apply}>Enregistrer</Button>
 	</div>
 </Modal>

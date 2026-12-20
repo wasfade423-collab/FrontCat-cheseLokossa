@@ -8,35 +8,72 @@
 	import Select from '#lib/components/ui/Select.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import GradeRow from '#lib/components/domain/GradeRow.svelte';
+
 	let evaluations = $state<Evaluation[]>([]);
 	let evaluationId = $state(0);
 	let enrollments = $state<Enrollment[]>([]);
-	let notes = $state<Record<number, number|null>>({});
+	let notes = $state<Record<number, number | null>>({});
 	let absents = $state<Record<number, boolean>>({});
+	let locked = $state(false);
+	let lockReason = $state('');
+	let ready = $state(false);
+
 	async function load() {
 		evaluations = await api.getEvaluations({ year_id: 2 });
 		const qid = Number(page.url.searchParams.get('evaluation_id') || 0);
-		evaluationId = qid || evaluations.find((e) => e.date <= new Date().toISOString().slice(0,10))?.id || evaluations[0]?.id || 0;
+		evaluationId =
+			qid ||
+			evaluations.find((e) => e.date <= new Date().toISOString().slice(0, 10))?.id ||
+			evaluations[0]?.id ||
+			0;
 	}
+
 	async function loadClass() {
-		if (!auth.user?.class_id || !evaluationId) return;
-		const res = await api.getEnrollments({ class_id: auth.user.class_id, year_id: 2 });
+		ready = false;
+		evaluationId = Number(evaluationId) || 0;
+		if (!auth.user?.class_id || !evaluationId) {
+			enrollments = [];
+			notes = {};
+			absents = {};
+			ready = true;
+			return;
+		}
+		const [res, grades, lock] = await Promise.all([
+			api.getEnrollments({ class_id: auth.user.class_id, year_id: 2 }),
+			api.getEvaluationGrades(evaluationId, auth.user.class_id),
+			api.getClassLock(auth.user.class_id)
+		]);
+		const nextNotes: Record<number, number | null> = {};
+		const nextAbsents: Record<number, boolean> = {};
+		for (const e of res.data) {
+			const g = grades.find((x) => x.enrollment_id === e.id);
+			nextNotes[e.id] = g?.note ?? null;
+			nextAbsents[e.id] = g?.absent ?? false;
+		}
+		notes = nextNotes;
+		absents = nextAbsents;
 		enrollments = res.data;
-		const grades = await api.getEvaluationGrades(evaluationId, auth.user.class_id);
-		notes = Object.fromEntries(enrollments.map((e) => {
-			const g = grades.find((x) => x.enrollment_id === e.id);
-			return [e.id, g?.note ?? null];
-		}));
-		absents = Object.fromEntries(enrollments.map((e) => {
-			const g = grades.find((x) => x.enrollment_id === e.id);
-			return [e.id, g?.absent ?? false];
-		}));
+		locked = lock.locked;
+		lockReason = lock.reason ?? '';
+		ready = true;
 	}
+
 	async function save() {
-		const items: Grade[] = enrollments.map((e) => ({ enrollment_id: e.id, note: absents[e.id] ? null : notes[e.id], absent: !!absents[e.id] }));
+		if (locked) {
+			ui.toast(lockReason || 'Validé — verrouillé', 'warning');
+			return;
+		}
+		const items: Grade[] = enrollments.map((e) => ({
+			enrollment_id: e.id,
+			note: absents[e.id] ? null : (notes[e.id] ?? null),
+			absent: !!absents[e.id]
+		}));
 		try {
 			if (!syncStore.online) {
-				await enqueue({ type: 'grade', payload: { evaluation_id: evaluationId, class_id: auth.user!.class_id, items } });
+				await enqueue({
+					type: 'grade',
+					payload: { evaluation_id: evaluationId, class_id: auth.user!.class_id, items }
+				});
 				await syncStore.refresh();
 				ui.toast('Notes enregistrées hors-ligne', 'success');
 			} else {
@@ -47,20 +84,44 @@
 			ui.toast(e instanceof Error ? e.message : 'Erreur', 'error');
 		}
 	}
+
 	const filled = $derived(enrollments.filter((e) => absents[e.id] || notes[e.id] != null).length);
-	$effect(() => { void load(); });
-	$effect(() => { void evaluationId; void loadClass(); });
+	$effect(() => {
+		void load();
+	});
+	$effect(() => {
+		void evaluationId;
+		void loadClass();
+	});
 </script>
+
 <div class="page space-y-4">
 	<div class="flex flex-wrap items-end justify-between gap-3">
 		<h1 class="font-serif text-2xl text-[var(--color-primary)]">Saisie des notes</h1>
-		<Button onclick={save}>Enregistrer</Button>
+		<Button onclick={save} disabled={locked}>Enregistrer</Button>
 	</div>
-	<Select label="Évaluation" bind:value={evaluationId} options={evaluations.map((e) => ({ value: e.id, label: e.intitule }))} />
+	{#if locked}
+		<p class="rounded-xl bg-[var(--warning-soft)] px-3 py-2 text-sm font-semibold text-[var(--color-warning)]">
+			{lockReason || 'Validé — verrouillé'}
+		</p>
+	{/if}
+	<Select
+		label="Évaluation"
+		bind:value={evaluationId}
+		options={evaluations.map((e) => ({ value: e.id, label: e.intitule }))}
+	/>
 	<p class="text-sm text-[var(--color-muted)]">{filled}/{enrollments.length} notes saisies</p>
-	<div class="space-y-2">
-		{#each enrollments as e}
-			<GradeRow prenoms={e.catechumene.prenoms} nom={e.catechumene.nom} bind:note={notes[e.id]} bind:absent={absents[e.id]} />
-		{/each}
-	</div>
+	{#if ready}
+		<div class="space-y-2">
+			{#each enrollments as e (e.id)}
+				<GradeRow
+					prenoms={e.catechumene.prenoms}
+					nom={e.catechumene.nom}
+					bind:note={notes[e.id]}
+					bind:absent={absents[e.id]}
+					disabled={locked}
+				/>
+			{/each}
+		</div>
+	{/if}
 </div>

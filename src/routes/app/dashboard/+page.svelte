@@ -90,6 +90,15 @@
 			{#if auth.user && can(auth.user.role, '/app/suivi-presences')}
 				<a href="/app/suivi-presences"><Button variant="accent">Suivi des présences</Button></a>
 			{/if}
+			{#if auth.user?.role === 'cure'}
+				<a href="/app/presences"><Button variant="accent">Saisir des présences</Button></a>
+			{/if}
+			{#if auth.user?.role === 'directeur'}
+				<a href="/app/evaluations"><Button variant="accent">Évaluations</Button></a>
+			{/if}
+			{#if auth.user?.role === 'responsable_local'}
+				<a href="/app/presences"><Button variant="accent">Présences</Button></a>
+			{/if}
 		</div>
 	</section>
 	{#if loading}<div class="space-y-3"><Skeleton class="h-24" /><Skeleton class="h-40" /></div>
@@ -171,7 +180,7 @@
 		<Card title="Saisies manquantes">
 			{#each data.saisies_manquantes as s}
 				<div class="mb-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--color-border)] p-3">
-					<div><p class="font-medium">{s.catechiste}</p><p class="text-xs text-[var(--color-muted)]">{s.manquants} séance(s)</p></div>
+					<div><p class="font-medium">{s.catechiste}{#if s.level_id}&nbsp;· N{s.level_id}{/if}</p><p class="text-xs text-[var(--color-muted)]">{s.manquants} séance(s)</p></div>
 					<Button variant="secondary" onclick={async () => { await api.sendReminder(s.class_id); ui.toast('Relance envoyée', 'success'); }}>Relancer</Button>
 				</div>
 			{:else}<p class="text-sm text-[var(--color-muted)]">Aucune saisie manquante</p>{/each}
@@ -219,8 +228,12 @@
 											<a href="/app/catechumenes" class="block">
 												<div class="flex items-baseline justify-between gap-2">
 													<span class="font-serif text-xl font-semibold text-[var(--color-primary)]">{c.effectif}</span>
-													<span class="text-xs font-medium {(matrix.presence[c.id] ?? 0) < 75 ? 'text-[var(--color-danger)]' : 'text-[var(--color-success)]'}">
+													<span
+														class="text-right text-xs font-medium {(matrix.presence[c.id] ?? 0) < 75 ? 'text-[var(--color-danger)]' : 'text-[var(--color-success)]'}"
+														title="Taux de présence moyen de la classe"
+													>
 														{formatPercent(matrix.presence[c.id])}
+														<span class="block text-[10px] font-normal text-[var(--color-muted)]">prés.</span>
 													</span>
 												</div>
 												<p class="mt-1 truncate text-xs text-[var(--color-muted)]" title={c.catechiste_id ? matrix.users.get(c.catechiste_id) : ''}>

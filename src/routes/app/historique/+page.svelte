@@ -31,7 +31,12 @@
 			[years, levels, classes] = await Promise.all([api.getYears(), api.getLevels(), api.getClasses({})]);
 			const mine = await findMyEnrollment(identifiant);
 			if (!mine) return;
-			rows = await api.getCatechumeneHistory(mine.catechumene.id);
+			const hist = await api.getCatechumeneHistory(mine.catechumene.id);
+			rows = [...hist].sort((a, b) => {
+				const ya = classes.find((c) => c.id === a.class_id)?.year_id ?? 0;
+				const yb = classes.find((c) => c.id === b.class_id)?.year_id ?? 0;
+				return yb - ya;
+			});
 		} finally {
 			loading = false;
 		}

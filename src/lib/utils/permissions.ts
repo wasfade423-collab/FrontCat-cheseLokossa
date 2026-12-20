@@ -23,7 +23,7 @@ const routes: Record<string, Role[]> = {
 	'/app/validations': ['cure'],
 	'/app/nominations': ['cure'],
 	'/app/cycle-annee': ['cure'],
-	'/app/catechumenes': ['cure', 'admin'],
+	'/app/catechumenes': ['cure', 'admin', 'responsable_local'],
 	'/app/mes-presences': ['catechumene'],
 	'/app/mes-notes': ['catechumene'],
 	'/app/historique': ['catechumene'],
@@ -43,6 +43,9 @@ const routes: Record<string, Role[]> = {
 export function can(role: Role | undefined | null, path: string): boolean {
 	if (!role) return false;
 	if (path.startsWith('/debug')) return import.meta.env.DEV;
+	if (/^\/app\/catechumenes\/[^/]+$/.test(path)) {
+		return ['catechiste', 'responsable_local', 'cure', 'admin'].includes(role);
+	}
 	const entry = Object.entries(routes).find(([p]) => path === p || path.startsWith(p + '/'));
 	if (!entry) return path.startsWith('/app');
 	return entry[1].includes(role);
@@ -51,7 +54,7 @@ export function can(role: Role | undefined | null, path: string): boolean {
 export function canAction(role: Role | undefined | null, action: string): boolean {
 	if (!role) return false;
 	const map: Record<string, Role[]> = {
-		saisir_presences: ['catechiste'],
+		saisir_presences: ['catechiste', 'cure'],
 		saisir_notes: ['catechiste'],
 		creer_catechumene: ['catechiste'],
 		deliberer: ['directeur'],

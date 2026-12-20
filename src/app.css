@@ -393,6 +393,11 @@
 	.page-enter {
 		animation: page-reveal 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 	}
+	.page-enter.is-settled {
+		animation: none;
+		opacity: 1;
+		transform: none;
+	}
 	.reveal {
 		opacity: 0;
 		transform: translateY(16px);

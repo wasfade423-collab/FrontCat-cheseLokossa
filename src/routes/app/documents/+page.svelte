@@ -2,6 +2,7 @@
 	import { api, type Enrollment, type Level, type ResultRow, type Year } from '#lib/api';
 	import { auth } from '#lib/stores/auth.svelte';
 	import BulletinCard from '#lib/components/domain/BulletinCard.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import Skeleton from '#lib/components/ui/Skeleton.svelte';
 
@@ -59,17 +60,26 @@
 	{:else if !enrollment}
 		<EmptyState title="Aucun document" description="Vos bulletins apparaîtront ici dès votre inscription." />
 	{:else}
-		<BulletinCard
-			nom={enrollment.catechumene.nom}
-			prenoms={enrollment.catechumene.prenoms}
-			yearLabel={'Bulletin ' + (year?.libelle ?? '')}
-			{levelLabel}
-			ondownload={async () => {
-				if (!enrollment) return;
-				const blob = await api.downloadBulletin(enrollment.id);
-				window.open(URL.createObjectURL(blob), '_blank');
-			}}
-		/>
+		{#if year?.statut !== 'cloturee'}
+			<div class="card-surface p-4">
+				<p class="font-semibold">{enrollment.catechumene.prenoms} {enrollment.catechumene.nom}</p>
+				<p class="text-sm text-[var(--color-muted)]">Bulletin {year?.libelle ?? ''} · {levelLabel}</p>
+				<p class="mt-2 text-sm text-[var(--color-warning)]">Disponible dès que le Curé clôture l'année</p>
+				<Button class="mt-3" disabled>Télécharger le bulletin</Button>
+			</div>
+		{:else}
+			<BulletinCard
+				nom={enrollment.catechumene.nom}
+				prenoms={enrollment.catechumene.prenoms}
+				yearLabel={'Bulletin ' + (year?.libelle ?? '')}
+				{levelLabel}
+				ondownload={async () => {
+					if (!enrollment) return;
+					const blob = await api.downloadBulletin(enrollment.id);
+					window.open(URL.createObjectURL(blob), '_blank');
+				}}
+			/>
+		{/if}
 		{#if attestationOk}
 			<BulletinCard
 				nom={enrollment.catechumene.nom}

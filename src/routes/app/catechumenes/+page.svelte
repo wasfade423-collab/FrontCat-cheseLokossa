@@ -7,6 +7,7 @@
 	import Skeleton from '#lib/components/ui/Skeleton.svelte';
 	import { formatName, formatPercent } from '#lib/utils/format';
 	import { GraduationCap, Users, Droplets, RotateCcw, SlidersHorizontal } from '@lucide/svelte';
+	import { auth } from '#lib/stores/auth.svelte';
 
 	type GroupBy = 'niveau' | 'station' | 'classe' | 'aucun';
 
@@ -48,7 +49,10 @@
 			api.getResults({ year_id: id }),
 			api.getClasses({ year_id: id })
 		]);
-		rows = enr.data;
+		rows =
+			auth.user?.role === 'responsable_local' && auth.user.site_id
+				? enr.data.filter((e) => e.site_id === auth.user!.site_id)
+				: enr.data;
 		results = Object.fromEntries(res.map((r) => [r.enrollment_id, r]));
 		classes = cls;
 		loading = false;
@@ -316,6 +320,7 @@
 					{#each g.items as e (e.id)}
 						{@const r = results[e.id]}
 						<li class="flex items-center gap-3 px-4 py-3">
+							<a href={'/app/catechumenes/' + e.catechumene.id} class="flex min-w-0 flex-1 items-center gap-3">
 							<Avatar nom={e.catechumene.nom} prenoms={e.catechumene.prenoms} src={e.catechumene.photo_url} />
 							<div class="min-w-0 flex-1">
 								<p class="truncate font-medium">{formatName(e.catechumene.prenoms, e.catechumene.nom)}</p>
@@ -327,6 +332,7 @@
 								<p class={r && r.taux_presence < e.seuil_presence ? 'font-semibold text-[var(--color-danger)]' : ''}>{formatPercent(r?.taux_presence)}</p>
 								<p class="text-[var(--color-muted)]">{fmtMoy(r?.moyenne)}</p>
 							</div>
+							</a>
 						</li>
 					{/each}
 				</ul>
@@ -351,10 +357,10 @@
 								{@const r = results[e.id]}
 								<tr class="hover:bg-[var(--color-primary-50)]/50">
 									<td class="px-5 py-3">
-										<div class="flex items-center gap-3">
+										<a href={'/app/catechumenes/' + e.catechumene.id} class="flex items-center gap-3">
 											<Avatar nom={e.catechumene.nom} prenoms={e.catechumene.prenoms} src={e.catechumene.photo_url} size="sm" />
 											<span class="font-medium">{formatName(e.catechumene.prenoms, e.catechumene.nom)}</span>
-										</div>
+										</a>
 									</td>
 									<td class="px-4 py-3 font-mono text-xs text-[var(--color-muted)]">{e.catechumene.identifiant}</td>
 									{#if groupBy !== 'station' && groupBy !== 'classe'}<td class="px-4 py-3">{siteName.get(e.site_id)}</td>{/if}
