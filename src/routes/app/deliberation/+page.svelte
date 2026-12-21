@@ -78,7 +78,7 @@
 	}
 
 	function motifRequiredFor(row: ResultRow, chosen: 'admis' | 'refuse') {
-		return chosen !== row.decision_auto;
+		return chosen !== row.decision_auto || chosen !== row.decision_finale;
 	}
 
 	function batchMotifRequired(kind: 'admis' | 'refuse') {
@@ -268,9 +268,19 @@
 						<button class="text-left" onclick={() => { selected = r; drawer = true; }}>
 							<p class="font-semibold">{r.catechumene.prenoms} {r.catechumene.nom}</p>
 							<p class="text-sm text-[var(--color-muted)]">Moy. {r.moyenne ?? '—'} · {formatPercent(r.taux_presence)}</p>
+							<p class="text-xs text-[var(--color-muted)]">
+								Catéchèse {formatPercent(r.taux_presence_catechese, 1)}
+								{#if r.taux_mouvements != null}
+									· Mouvements {formatPercent(r.taux_mouvements, 1)} ({r.poids_mouvements} %)
+								{/if}
+							</p>
+							{#if r.motif_auto}<p class="text-xs font-semibold text-[var(--color-danger)]">{r.motif_auto}</p>{/if}
 						</button>
 					</div>
 					<div class="flex flex-wrap gap-2">
+						<span class="rounded-full bg-[var(--color-primary-50)] px-2 py-1 text-xs font-semibold">
+							Retraite {r.retraite_ok == null ? '—' : r.retraite_ok ? '✓' : '✗'}
+						</span>
 						<DecisionBadge decision={r.decision_auto} />
 						<DecisionBadge decision={r.decision_comite} />
 						<DecisionBadge decision={r.decision_cure} />

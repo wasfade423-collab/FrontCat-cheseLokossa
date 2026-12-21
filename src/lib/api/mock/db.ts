@@ -6,20 +6,30 @@ import type {
 	Catechumene,
 	Classe,
 	Decision,
+	EmailOutboxItem,
 	Enrollment,
 	Evaluation,
+	Evenement,
+	EvenementPresence,
 	Grade,
 	Level,
 	LevelSettings,
+	Mouvement,
+	MouvementMembre,
+	NotificationPreferences,
+	ParentLink,
 	PresenceStatus,
+	Repetition,
+	RepetitionPresence,
 	Session,
 	SessionType,
 	Site,
 	User,
 	Year
 } from '../types';
+import { seedPhase2 } from './seed-phase2';
 
-export const DB_KEY = 'catechese-demo-db-v4';
+export const DB_KEY = 'catechese-demo-db-v5';
 
 export interface DeliberationRecord {
 	decision_comite: Decision | null;
@@ -48,6 +58,7 @@ export interface AssignmentHistoryEntry {
 export interface YearSettingsMeta {
 	fige_le?: string | null;
 	repris_de?: string | null;
+	poids_mouvements?: number;
 }
 
 export type StoredEnrollment = Omit<Enrollment, 'catechumene'> & { catechumene_id: number };
@@ -77,6 +88,15 @@ export interface DemoDb {
 	pushSubscriptions: Record<number, { endpoint: string }>;
 	/** evaluation_id → user ids ayant cliqué « J'ai pris connaissance ». */
 	evaluationReads: Record<number, number[]>;
+	mouvements: Mouvement[];
+	mouvementMembres: MouvementMembre[];
+	repetitions: Repetition[];
+	repetitionPresences: Record<number, RepetitionPresence[]>;
+	evenements: Evenement[];
+	evenementPresences: Record<number, EvenementPresence[]>;
+	parentLinks: ParentLink[];
+	notificationPrefs: Record<number, NotificationPreferences>;
+	emailOutbox: EmailOutboxItem[];
 	nextIds: {
 		user: number;
 		catechumene: number;
@@ -88,6 +108,10 @@ export interface DemoDb {
 		audit: number;
 		year: number;
 		assignment: number;
+		mouvement: number;
+		repetition: number;
+		evenement: number;
+		email: number;
 	};
 }
 
@@ -178,8 +202,8 @@ function buildSeed(): DemoDb {
 	};
 
 	const yearSettingsMeta: Record<number, YearSettingsMeta> = {
-		1: { fige_le: '2025-09-10', repris_de: null },
-		2: { fige_le: '2026-09-08', repris_de: '2025-2026' }
+		1: { fige_le: '2025-09-10', repris_de: null, poids_mouvements: 10 },
+		2: { fige_le: '2026-09-08', repris_de: '2025-2026', poids_mouvements: 10 }
 	};
 
 	const users: User[] = [
@@ -343,7 +367,8 @@ function buildSeed(): DemoDb {
 				site_id: cls.site_id,
 				statut: 'active',
 				seuil_moyenne: 10,
-				seuil_presence: 75
+				seuil_presence: 75,
+				poids_mouvements: 10
 			});
 		}
 	}
@@ -360,7 +385,8 @@ function buildSeed(): DemoDb {
 			site_id: prevCls.site_id,
 			statut: 'archivee',
 			seuil_moyenne: 10,
-			seuil_presence: 75
+			seuil_presence: 75,
+			poids_mouvements: 10
 		});
 	}
 
@@ -570,7 +596,7 @@ function buildSeed(): DemoDb {
 		{ id: 2, user_id: 4, class_id: n1Anne.id, assigned_at: '2026-09-01T10:05:00Z', assigned_by: 1 }
 	];
 
-	return {
+	const db: DemoDb = {
 		sites,
 		levels,
 		years,
@@ -594,6 +620,15 @@ function buildSeed(): DemoDb {
 		tokens: {},
 		pushSubscriptions: {},
 		evaluationReads: {},
+		mouvements: [],
+		mouvementMembres: [],
+		repetitions: [],
+		repetitionPresences: {},
+		evenements: [],
+		evenementPresences: {},
+		parentLinks: [],
+		notificationPrefs: {},
+		emailOutbox: [],
 		nextIds: {
 			user: 30,
 			catechumene: catId,
@@ -604,9 +639,15 @@ function buildSeed(): DemoDb {
 			notification: notifId,
 			audit: 5,
 			year: 3,
-			assignment: 3
+			assignment: 3,
+			mouvement: 1,
+			repetition: 1,
+			evenement: 1,
+			email: 1
 		}
 	};
+	seedPhase2(db, rand);
+	return db;
 }
 
 export function getStoredEnrollments(db: DemoDb): StoredEnrollment[] {
@@ -627,7 +668,8 @@ export function hydrateEnrollment(db: DemoDb, e: StoredEnrollment): Enrollment {
 		site_id: e.site_id,
 		statut: e.statut,
 		seuil_moyenne: e.seuil_moyenne,
-		seuil_presence: e.seuil_presence
+		seuil_presence: e.seuil_presence,
+		poids_mouvements: e.poids_mouvements ?? 10
 	};
 }
 
@@ -638,8 +680,10 @@ export async function loadDb(): Promise<DemoDb> {
 	loadPromise = (async () => {
 		try {
 			const stored = await get<DemoDb>(DB_KEY);
-			if (stored?.sites?.length && stored.catechumenes?.length) {
+			if (stored?.sites?.length && stored.catechumenes?.length && stored.mouvements) {
 				if (!stored.evaluationReads) stored.evaluationReads = {};
+				if (!stored.emailOutbox) stored.emailOutbox = [];
+				if (!stored.notificationPrefs) stored.notificationPrefs = {};
 				memory = stored;
 				return stored;
 			}

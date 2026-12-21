@@ -11,7 +11,8 @@
 		type ResultRow,
 		type Site,
 		type User,
-		type Year
+		type Year,
+		type CatechumeneActivites
 	} from '#lib/api';
 	import { auth } from '#lib/stores/auth.svelte';
 	import { ui } from '#lib/stores/ui.svelte';
@@ -38,6 +39,7 @@
 	let attendances = $state<AttendanceWithSession[]>([]);
 	let grades = $state<GradeWithEvaluation[]>([]);
 	let history = $state<ResultRow[]>([]);
+	let activites = $state<CatechumeneActivites | null>(null);
 	let years = $state<Year[]>([]);
 	let classes = $state<Classe[]>([]);
 	let levels = $state<Level[]>([]);
@@ -85,6 +87,7 @@
 				result = results.find((r) => r.enrollment_id === enrollment!.id) ?? null;
 				attendances = await api.getAttendances(enrollment.id);
 				grades = await api.getGrades(enrollment.id);
+				activites = await api.getCatechumeneActivites(id);
 			}
 			contact = cat.contact_tuteur;
 			email = cat.email ?? '';
@@ -175,6 +178,15 @@
 					<div class="space-y-2">
 						<p>Moyenne pondérée provisoire : <strong>{result?.moyenne ?? '—'}</strong></p>
 						<p class="flex items-center gap-2">Décision automatique : <DecisionBadge decision={result?.decision_auto ?? null} /></p>
+						{#if result}
+							<p class="text-sm text-[var(--color-muted)]">
+								Catéchèse {formatPercent(result.taux_presence_catechese, 1)}
+								· Mouvements {result.taux_mouvements == null ? '—' : formatPercent(result.taux_mouvements, 1)}
+								(poids {result.poids_mouvements} %)
+								· Global {formatPercent(result.taux_presence, 1)}
+							</p>
+							{#if result.motif_auto}<p class="text-sm text-[var(--color-danger)]">{result.motif_auto}</p>{/if}
+						{/if}
 					</div>
 				</div>
 			</Card>
@@ -185,6 +197,7 @@
 			tabs={[
 				{ id: 'presences', label: 'Présences' },
 				{ id: 'notes', label: 'Notes' },
+				{ id: 'activites', label: 'Mouvements & événements' },
 				{ id: 'historique', label: 'Historique' }
 			]}
 		/>
@@ -229,6 +242,24 @@
 				<p class="border-t border-[var(--color-border)] px-4 py-3 font-semibold">
 					Moyenne : {result?.moyenne ?? '—'}
 				</p>
+			</div>
+		{:else if tab === 'activites'}
+			<div class="space-y-3">
+				<Card title="Mouvements">
+					{#each activites?.mouvements ?? [] as m (m.mouvement.id)}
+						<p class="text-sm">{m.mouvement.nom} · {m.taux == null ? '—' : formatPercent(m.taux, 1)}</p>
+					{:else}
+						<p class="text-sm text-[var(--color-muted)]">Aucun mouvement.</p>
+					{/each}
+				</Card>
+				<Card title="Événements">
+					{#each activites?.evenements ?? [] as ev (ev.evenement.id)}
+						<p class="text-sm">
+							{ev.evenement.titre} · {ev.statut ? fr.presence[ev.statut] : '—'}
+							{#if ev.evenement.obligatoire} · Obligatoire{/if}
+						</p>
+					{/each}
+				</Card>
 			</div>
 		{:else}
 			{#if history.length === 0}

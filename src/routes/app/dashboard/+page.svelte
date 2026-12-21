@@ -11,7 +11,7 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import YearStatusStepper from '#lib/components/domain/YearStatusStepper.svelte';
 	import { formatDate, formatPercent } from '#lib/utils/format';
-	import type { Site, Classe } from '#lib/api';
+	import type { Site, Classe, CatechumeneActivites } from '#lib/api';
 	import { Users, CalendarCheck, Award } from '@lucide/svelte';
 	import { can } from '#lib/utils/permissions';
 	let data = $state<any>(null);
@@ -19,6 +19,7 @@
 	let error = $state('');
 	let loading = $state(true);
 	let matrix = $state<{ sites: Site[]; classes: Classe[]; users: Map<number, string>; presence: Record<number, number> } | null>(null);
+	let activites = $state<CatechumeneActivites | null>(null);
 	async function loadMatrix(yearId: number) {
 		const [sites, classes, users, results] = await Promise.all([
 			api.getSites(),
@@ -52,7 +53,13 @@
 			else if (role === 'directeur') data = await api.getDirecteurDashboard();
 			else if (role === 'catechiste') data = await api.getCatechisteDashboard();
 			else if (role === 'responsable_local') data = await api.getSiteDashboard(auth.user!.site_id || 2);
-			else if (role === 'catechumene') data = await api.getCatechumeneDashboard();
+			else if (role === 'catechumene') {
+				data = await api.getCatechumeneDashboard();
+				const enrs = await api.getEnrollments({ q: auth.user!.identifiant, per_page: 10 });
+				const mine = enrs.data.find((e) => e.catechumene.identifiant === auth.user!.identifiant);
+				if (mine) activites = await api.getCatechumeneActivites(mine.catechumene.id);
+			}
+			else if (role === 'parent') data = await api.getParentDashboard();
 			else data = { ok: true };
 		} catch (e) { error = e instanceof Error ? e.message : 'Erreur'; }
 		finally { loading = false; }
@@ -195,6 +202,60 @@
 				<StatCard label="Décision" value={data.decision_finale ? (data.decision_finale === 'admis' ? 'Admis' : 'Refusé') : 'En attente'} />
 			</div>
 		</div>
+		<div class="flex flex-wrap gap-2">
+			<a href="/app/mes-evenements"><Button variant="secondary">Mes événements</Button></a>
+		</div>
+		{#if activites}
+			<Card title="Mes mouvements">
+				{#each activites.mouvements as m (m.mouvement.id)}
+					<p class="text-sm">{m.mouvement.nom} · {m.taux == null ? '—' : formatPercent(m.taux, 1)}</p>
+				{:else}
+					<p class="text-sm text-[var(--color-muted)]">Aucun mouvement.</p>
+				{/each}
+			</Card>
+			<Card title="Mes événements">
+				{#each activites.evenements as ev (ev.evenement.id)}
+					<p class="text-sm">
+						{ev.evenement.titre}
+						{#if ev.evenement.obligatoire} · Obligatoire{/if}
+						· {ev.statut ?? 'à venir'}
+					</p>
+				{/each}
+			</Card>
+		{/if}
+	{:else if auth.user?.role === 'parent' && data}
+		{@const enfants = data.enfants ?? []}
+		{#if enfants.length > 1}
+			<div class="flex flex-wrap gap-2">
+				{#each enfants as e}
+					<a href="/app/enfant/{e.catechumene.id}" class="flex items-center gap-2 rounded-full bg-[var(--color-primary-50)] px-3 py-2 text-sm">
+						<span class="font-semibold">{e.catechumene.prenoms}</span>
+					</a>
+				{/each}
+			</div>
+		{/if}
+		{#each enfants as e (e.catechumene.id)}
+			<Card title="{e.catechumene.prenoms} {e.catechumene.nom}" subtitle="{e.classe_nom} · {e.catechiste_nom}">
+				<div class="grid gap-4 md:grid-cols-[auto_1fr]">
+					<ProgressRing value={e.taux_presence} />
+					<div class="space-y-2">
+						<p>Moyenne provisoire : <strong>{e.moyenne ?? '—'}</strong></p>
+						<p class="text-sm font-semibold">Prochains rendez-vous</p>
+						{#each e.prochains as p}
+							<p class="text-sm text-[var(--color-muted)]">
+								{'intitule' in p ? p.intitule : 'titre' in p ? p.titre : p.date}
+							</p>
+						{:else}
+							<p class="text-sm text-[var(--color-muted)]">Aucun rendez-vous à venir</p>
+						{/each}
+						{#each e.alertes as a}
+							<p class="text-sm text-[var(--color-warning)]">{a}</p>
+						{/each}
+						<a href="/app/enfant/{e.catechumene.id}"><Button variant="secondary">Voir la fiche</Button></a>
+					</div>
+				</div>
+			</Card>
+		{/each}
 	{:else if auth.user?.role === 'admin'}
 		<Card title="Administration"><p class="text-sm text-[var(--color-muted)]">Gérez les comptes et consultez le journal d'audit.</p>
 			<div class="mt-4 flex gap-2"><a href="/app/utilisateurs"><Button>Utilisateurs</Button></a><a href="/app/audit"><Button variant="secondary">Audit</Button></a></div>

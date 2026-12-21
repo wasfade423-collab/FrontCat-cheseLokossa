@@ -30,7 +30,16 @@
 		['/app/documents', 'Mes documents'],
 		['/app/utilisateurs', 'Utilisateurs'],
 		['/app/audit', "Journal d'audit"],
-		['/app/profil', 'Mon profil']
+		['/app/profil', 'Mon profil'],
+		['/app/evenements', 'Événements'],
+		['/app/mouvements', 'Mouvements'],
+		['/app/mes-mouvements', 'Mes mouvements'],
+		['/app/parents', 'Parents'],
+		['/app/enfants', 'Mes enfants'],
+		['/app/enfant', 'Fiche enfant'],
+		['/app/calendrier', 'Calendrier'],
+		['/app/notifications', 'Notifications'],
+		['/app/mes-evenements', 'Mes événements']
 	];
 
 	const title = $derived(
