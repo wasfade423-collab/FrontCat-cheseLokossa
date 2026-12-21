@@ -1,7 +1,17 @@
 import { get, set, del } from 'idb-keyval';
-import { api, configureClient, initApi, setMockToken, USE_MOCK, type User } from '#lib/api';
+import { api, configureClient, initApi, setMockToken, USE_MOCK, ApiClientError, type User } from '#lib/api';
 
 const TOKEN_KEY = 'catechese-auth-token';
+const USER_KEY = 'catechese-auth-user';
+
+export function isUnauthorizedError(err: unknown): boolean {
+	return err instanceof ApiClientError && err.status === 401;
+}
+
+async function persistUser(user: User | null): Promise<void> {
+	if (user) await set(USER_KEY, user);
+	else await del(USER_KEY);
+}
 
 class AuthStore {
 	user = $state<User | null>(null);
@@ -22,14 +32,29 @@ class AuthStore {
 		this.loading = true;
 		try {
 			const token = (await get<string>(TOKEN_KEY)) || null;
+			const cachedUser = (await get<User>(USER_KEY)) || null;
 			this.token = token;
 			await initApi(token);
 			if (USE_MOCK) setMockToken(token);
 			if (token) {
-				this.user = await api.me();
+				try {
+					this.user = await api.me();
+					await persistUser(this.user);
+				} catch (err) {
+					if (isUnauthorizedError(err)) {
+						await this.clearSession(false);
+					} else {
+						this.user = cachedUser;
+					}
+				}
 			}
-		} catch {
-			await this.clearSession(false);
+		} catch (err) {
+			if (isUnauthorizedError(err)) {
+				await this.clearSession(false);
+			} else {
+				const cachedUser = (await get<User>(USER_KEY)) || null;
+				if (this.token && cachedUser) this.user = cachedUser;
+			}
 		} finally {
 			this.loading = false;
 			this.ready = true;
@@ -41,6 +66,7 @@ class AuthStore {
 		this.token = res.token;
 		this.user = res.user;
 		await set(TOKEN_KEY, res.token);
+		await persistUser(res.user);
 		return res.user;
 	}
 
@@ -57,17 +83,22 @@ class AuthStore {
 		this.user = null;
 		this.token = null;
 		await del(TOKEN_KEY);
+		await persistUser(null);
 		void purgeOffline;
 	}
 
 	async changePassword(current: string, next: string) {
 		await api.changePassword(current, next);
-		if (this.user) this.user = { ...this.user, must_change_password: false };
+		if (this.user) {
+			this.user = { ...this.user, must_change_password: false };
+			await persistUser(this.user);
+		}
 	}
 
 	async updateProfile(data: { nom: string; prenoms: string }) {
 		const user = await api.updateProfile(data);
 		this.user = user;
+		await persistUser(user);
 		return user;
 	}
 }
