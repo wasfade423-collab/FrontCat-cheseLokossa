@@ -6,8 +6,9 @@
 {#if !syncStore.online || syncStore.pending > 0}
 	<div class="border-b px-4 py-2 text-sm {!syncStore.online ? 'border-[var(--warning)]/30 bg-[var(--warning-soft)] text-[var(--text)]' : 'border-[var(--color-border)] bg-[var(--color-primary-50)] text-[var(--color-primary)]'}">
 		<div class="flex flex-wrap items-center justify-between gap-2">
-			<p>
-				{#if !syncStore.online}Hors ligne — les saisies sont enregistrées localement.
+			<p class="min-w-0 leading-snug">
+				{#if !syncStore.online && syncStore.retryable > 0}Hors ligne — {syncStore.retryable} saisie(s) — En attente de synchronisation.
+				{:else if !syncStore.online}Hors ligne — les saisies sont enregistrées localement.
 				{:else if syncStore.retryable > 0}{syncStore.retryable} saisie(s) — En attente de synchronisation.
 				{:else}{syncStore.validationErrors.length} saisie(s) à corriger.{/if}
 			</p>

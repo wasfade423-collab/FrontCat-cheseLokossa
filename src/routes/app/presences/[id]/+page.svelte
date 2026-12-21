@@ -14,6 +14,7 @@
 	import Skeleton from '#lib/components/ui/Skeleton.svelte';
 	import StatCard from '#lib/components/ui/StatCard.svelte';
 	import { formatDate } from '#lib/utils/format';
+	import { FUTURE_ATTENDANCE_MESSAGE, isFutureIso } from '#lib/utils/dates';
 
 	let enrollments = $state<Enrollment[]>([]);
 	let map = $state<Record<number, PresenceStatus>>({});
@@ -27,7 +28,8 @@
 	let classId = $state(0);
 	let pendingLabel = $state<string | null>(null);
 	const sessionId = $derived(Number(page.params.id));
-	const readOnly = $derived(auth.user?.role === 'responsable_local' || locked);
+	const futureSession = $derived(isFutureIso(sessionDate));
+	const readOnly = $derived(auth.user?.role === 'responsable_local' || locked || futureSession);
 
 	async function load() {
 		loading = true;
@@ -37,6 +39,7 @@
 			sessionDate = session?.date || '';
 			sessionLabel = session?.intitule || (session?.type === 'messe' ? 'Messe' : 'Séance');
 			classId = session?.class_id || 0;
+			if (isFutureIso(sessionDate)) ui.toast(FUTURE_ATTENDANCE_MESSAGE, 'warning');
 		} catch {
 			classId = classId || 0;
 		}
@@ -80,6 +83,10 @@
 	}
 
 	async function save() {
+		if (futureSession) {
+			ui.toast(FUTURE_ATTENDANCE_MESSAGE, 'warning');
+			return;
+		}
 		if (readOnly) return;
 		const items: Attendance[] = enrollments.map((e) => ({
 			enrollment_id: e.id,
@@ -146,7 +153,11 @@
 			</div>
 		{/if}
 	</div>
-	{#if locked}
+	{#if futureSession}
+		<p class="rounded-xl bg-[var(--warning-soft)] px-3 py-2 text-sm font-semibold text-[var(--color-warning)]" role="alert">
+			{FUTURE_ATTENDANCE_MESSAGE}
+		</p>
+	{:else if locked}
 		<p class="rounded-xl bg-[var(--warning-soft)] px-3 py-2 text-sm font-semibold text-[var(--color-warning)]">
 			{lockReason || 'Validé — verrouillé'}
 		</p>

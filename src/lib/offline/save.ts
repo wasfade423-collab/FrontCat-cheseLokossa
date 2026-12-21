@@ -1,5 +1,5 @@
 import type { SyncItem } from '#lib/api/types';
-import { isOnline, shouldDeferMockSync } from './network';
+import { isOnline, shouldDeferSync } from './network';
 import { currentQueueUserId, enqueue, listQueue, syncAll, type QueueItem } from './queue';
 
 export interface PersistResult {
@@ -7,9 +7,9 @@ export interface PersistResult {
 	synced: boolean;
 }
 
-async function refreshSyncUi(options?: { scheduleRetry?: boolean }) {
+async function refreshSyncUi(options?: { scheduleRetry?: boolean; online?: boolean }) {
 	const { syncStore } = await import('#lib/stores/sync.svelte');
-	syncStore.online = isOnline();
+	syncStore.online = options?.online ?? isOnline();
 	await syncStore.refresh();
 	if (options?.scheduleRetry) syncStore.scheduleRetry();
 }
@@ -32,8 +32,8 @@ export async function persistThenSync(
 		user_id: currentQueueUserId() ?? undefined
 	});
 
-	if (shouldDeferMockSync()) {
-		await refreshSyncUi({ scheduleRetry: true });
+	if (await shouldDeferSync()) {
+		await refreshSyncUi({ scheduleRetry: true, online: false });
 		return { item, synced: false };
 	}
 

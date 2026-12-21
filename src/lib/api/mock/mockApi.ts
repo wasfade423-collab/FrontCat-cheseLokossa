@@ -1,5 +1,6 @@
 import { ApiClientError } from '../client';
 import { escapeHtml } from '../../utils/format';
+import { FUTURE_SESSION_MESSAGE, isFutureIso } from '../../utils/dates';
 import type {
 	Api,
 	Attendance,
@@ -1245,6 +1246,11 @@ export const mockApi: Api = {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
+		if (isFutureIso(data.date)) {
+			throw new ApiClientError(422, FUTURE_SESSION_MESSAGE, {
+				date: ['La date doit être antérieure ou égale à aujourd’hui']
+			});
+		}
 		const session: Session = {
 			id: db.nextIds.session++,
 			class_id: data.class_id,

@@ -23,72 +23,47 @@
 		aria-describedby="pwa-install-desc"
 	>
 		<div
-			class="pointer-events-auto mx-auto w-full max-w-lg rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 shadow-[var(--shadow-elevated)] lg:ml-auto lg:mr-6 lg:max-w-md"
+			class="pointer-events-auto mx-auto flex w-full max-w-lg items-center gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-2 shadow-[var(--shadow-elevated)] lg:ml-auto lg:mr-6 lg:max-w-md"
 		>
-			<div class="flex items-start gap-3">
-				<img
-					src="/pwa-192.png"
-					alt=""
-					width="44"
-					height="44"
-					class="h-11 w-11 shrink-0 rounded-2xl ring-1 ring-[var(--color-border)]"
-				/>
-				<div class="min-w-0 flex-1">
-					<p id="pwa-install-title" class="font-semibold leading-tight text-[var(--color-primary)]">
-						Installer Catéchèse Paroissiale
-					</p>
-					<p id="pwa-install-desc" class="mt-1 text-sm leading-snug text-[var(--color-muted)]">
-						Ajoutez l’icône sur l’écran d’accueil pour ouvrir l’application directement.
-					</p>
-				</div>
-				<button
-					type="button"
-					class="btn-touch -mr-1 -mt-1 inline-flex items-center justify-center rounded-xl text-[var(--color-muted)] hover:bg-[var(--color-primary-50)]"
-					aria-label="Fermer l’invite d’installation"
-					onclick={() => pwa.dismissBanner()}
-				>
-					<X class="h-5 w-5" />
-				</button>
-			</div>
-
-			{#if pwa.ios}
-				<ol class="mt-2.5 space-y-1.5 rounded-xl bg-[var(--color-primary-50)] px-3 py-2 text-sm text-[var(--color-text)]">
-					<li class="flex items-center gap-2">
-						<span
-							class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--primary-solid)] text-[11px] font-semibold text-white"
-							>1</span
-						>
-						<span class="flex items-center gap-1.5">
-							Appuyez sur <Share class="inline h-4 w-4 text-[var(--color-primary)]" />
-							<strong>Partager</strong>
-						</span>
-					</li>
-					<li class="flex items-center gap-2">
-						<span
-							class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--primary-solid)] text-[11px] font-semibold text-white"
-							>2</span
-						>
-						<span class="flex items-center gap-1.5">
-							Puis <SquarePlus class="inline h-4 w-4 text-[var(--color-primary)]" />
-							<strong>Sur l’écran d’accueil</strong>
-						</span>
-					</li>
-				</ol>
-			{:else if !pwa.canPrompt}
-				<p class="mt-2.5 rounded-xl bg-[var(--color-primary-50)] px-3 py-2 text-sm text-[var(--color-text)]">
-					Menu <strong>⋮</strong> → <strong>Installer l’application</strong>
+			<img
+				src="/pwa-192.png"
+				alt=""
+				width="36"
+				height="36"
+				class="h-9 w-9 shrink-0 rounded-xl ring-1 ring-[var(--color-border)]"
+			/>
+			<div class="min-w-0 flex-1">
+				<p id="pwa-install-title" class="truncate text-sm font-semibold leading-tight text-[var(--color-primary)]">
+					Installer Catéchèse
 				</p>
-			{/if}
-
-			<div class="mt-2.5 flex flex-wrap gap-2">
-				{#if pwa.canPrompt}
-					<Button onclick={install} loading={pwa.installing}>
-						<Download class="h-4 w-4" />
-						Installer
-					</Button>
-				{/if}
-				<Button variant="ghost" onclick={() => pwa.dismissBanner()}>Plus tard</Button>
+				<p id="pwa-install-desc" class="truncate text-xs leading-snug text-[var(--color-muted)]">
+					{#if pwa.ios}
+						<span class="inline-flex items-center gap-1">
+							<Share class="inline h-3.5 w-3.5" /> Partager, puis
+							<SquarePlus class="inline h-3.5 w-3.5" /> écran d’accueil
+						</span>
+					{:else if pwa.canPrompt}
+						Ajoutez l’icône sur l’écran d’accueil.
+					{:else}
+						Menu ⋮ → Installer l’application
+					{/if}
+				</p>
 			</div>
+			{#if pwa.canPrompt}
+				<Button class="shrink-0 px-3" onclick={install} loading={pwa.installing}>
+					<Download class="h-4 w-4" />
+					Installer
+				</Button>
+			{/if}
+			<button
+				type="button"
+				class="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-medium text-[var(--color-muted)] hover:bg-[var(--color-primary-50)]"
+				aria-label="Fermer l’invite d’installation"
+				onclick={() => pwa.dismissBanner()}
+			>
+				Plus tard
+				<X class="h-4 w-4" />
+			</button>
 		</div>
 	</div>
 {/if}

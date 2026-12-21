@@ -7,6 +7,7 @@ import { api, USE_MOCK } from '#lib/api';
 import { mockApi, setMockToken } from '#lib/api/mock/mockApi';
 import { resetDb } from '#lib/api/mock/db';
 import { persistThenSync } from './save';
+import { setNetworkProbe } from './network';
 import { bindQueueUser, listQueue, syncAll } from './queue';
 import { syncStore } from '#lib/stores/sync.svelte';
 import { auth } from '#lib/stores/auth.svelte';
@@ -72,6 +73,7 @@ describe('Mode démo — hors-ligne navigateur (mode Avion)', () => {
 		auth.token = null;
 		syncStore.resetBackoff();
 		syncStore.syncing = false;
+		setNetworkProbe(null);
 		setOnLine(true);
 	});
 
@@ -140,6 +142,26 @@ describe('Mode démo — hors-ligne navigateur (mode Avion)', () => {
 		expect(sent.map((row) => row.client_id)).toEqual([item.client_id]);
 		await syncStore.refresh();
 		expect(syncStore.pending).toBe(0);
+	});
+
+	it('garde la saisie en attente si le réseau est injoignable alors que navigator.onLine est true', async () => {
+		const userA = await loginAs('catechiste1');
+		const payload = await attendancePayload(userA.class_id);
+		const syncSpy = vi.spyOn(api, 'sync');
+		setOnLine(true);
+		setNetworkProbe(async () => false);
+
+		const { synced } = await persistThenSync('attendance', payload, '/app/presences/1');
+
+		expect(synced).toBe(false);
+		expect(syncSpy).not.toHaveBeenCalled();
+		expect(syncStore.online).toBe(false);
+		expect(syncStore.pending).toBe(1);
+		expect(await listQueue()).toHaveLength(1);
+
+		await syncStore.sync();
+		expect(syncSpy).not.toHaveBeenCalled();
+		expect(await listQueue()).toHaveLength(1);
 	});
 
 	it('auth.restore() en mode démo hors-ligne conserve la session et le profil local', async () => {

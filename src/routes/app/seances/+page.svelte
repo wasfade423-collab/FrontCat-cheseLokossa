@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api, type Session } from '#lib/api';
+	import { api, ApiClientError, type Session } from '#lib/api';
 	import { auth } from '#lib/stores/auth.svelte';
 	import { ui } from '#lib/stores/ui.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -7,19 +7,34 @@
 	import Input from '#lib/components/ui/Input.svelte';
 	import Select from '#lib/components/ui/Select.svelte';
 	import { formatDate } from '#lib/utils/format';
+	import { FUTURE_SESSION_MESSAGE, isFutureIso, todayIso } from '#lib/utils/dates';
 	let sessions = $state<Session[]>([]);
-	let date = $state(new Date().toISOString().slice(0,10));
+	let date = $state(todayIso());
 	let type = $state<'seance'|'messe'>('seance');
 	let intitule = $state('');
+	let dateError = $state('');
+	const today = todayIso();
 	async function load() {
 		if (!auth.user?.class_id) return;
 		sessions = await api.getSessions({ class_id: auth.user.class_id });
 	}
 	async function create() {
-		await api.createSession({ class_id: auth.user!.class_id!, date, type, intitule: intitule || undefined });
-		ui.toast('Séance créée', 'success');
-		intitule = '';
-		await load();
+		if (isFutureIso(date)) {
+			dateError = FUTURE_SESSION_MESSAGE;
+			ui.toast(FUTURE_SESSION_MESSAGE, 'warning');
+			return;
+		}
+		dateError = '';
+		try {
+			await api.createSession({ class_id: auth.user!.class_id!, date, type, intitule: intitule || undefined });
+			ui.toast('Séance créée', 'success');
+			intitule = '';
+			await load();
+		} catch (err) {
+			const message = err instanceof ApiClientError ? err.message : 'Impossible de créer la séance';
+			dateError = message;
+			ui.toast(message, 'error');
+		}
 	}
 	$effect(() => { if (auth.user) void load(); });
 </script>
@@ -27,7 +42,7 @@
 	<h1 class="font-serif text-2xl text-[var(--color-primary)]">Séances & messes</h1>
 	<Card title="Nouvelle séance">
 		<div class="grid gap-3 sm:grid-cols-3">
-			<Input label="Date" type="date" bind:value={date} />
+			<Input label="Date" type="date" bind:value={date} max={today} error={dateError} />
 			<Select label="Type" bind:value={type} options={[{value:'seance',label:'Séance'},{value:'messe',label:'Messe'}]} />
 			<Input label="Intitulé" bind:value={intitule} />
 		</div>

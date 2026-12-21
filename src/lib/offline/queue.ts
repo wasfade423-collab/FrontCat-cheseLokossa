@@ -1,6 +1,6 @@
 import { get, set } from 'idb-keyval';
 import { api, ApiClientError, InvalidResponseError, type SyncItem, type SyncResult } from '#lib/api';
-import { shouldDeferMockSync } from './network';
+import { shouldDeferSync } from './network';
 
 const QUEUE_KEY = 'catechese-offline-queue';
 const QUEUE_LOCK = 'catechese-offline-queue';
@@ -237,7 +237,7 @@ async function markBatchValidationError(
 
 export async function syncAll() {
 	return withLock('sync', async () => {
-		if (shouldDeferMockSync()) {
+		if (await shouldDeferSync()) {
 			return { synced: 0, failed: 0 };
 		}
 		const batch = (await withLock('queue', () => read())).filter(
