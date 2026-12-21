@@ -28,6 +28,15 @@ type UnauthorizedHandler = () => void;
 
 let getToken: TokenGetter = () => null;
 let onUnauthorized: UnauthorizedHandler | null = null;
+let requestTimeoutMs = 12_000;
+
+export function setRequestTimeoutMs(ms: number): void {
+	requestTimeoutMs = ms;
+}
+
+export function getRequestTimeoutMs(): number {
+	return requestTimeoutMs;
+}
 
 export function setTokenGetter(fn: TokenGetter): void {
 	getToken = fn;
@@ -104,10 +113,19 @@ export type RequestOptions = {
 	raw?: boolean;
 	/** Autorise un corps vide (endpoints sans contenu, hors 204 déjà accepté). */
 	allowEmpty?: boolean;
+	timeoutMs?: number;
 };
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-	const { method = 'GET', body, query, headers = {}, raw = false, allowEmpty = false } = options;
+	const {
+		method = 'GET',
+		body,
+		query,
+		headers = {},
+		raw = false,
+		allowEmpty = false,
+		timeoutMs = requestTimeoutMs
+	} = options;
 	const token = getToken();
 
 	const reqHeaders: Record<string, string> = {
@@ -129,11 +147,24 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 		}
 	}
 
-	const res = await fetch(buildUrl(path, query), {
-		method,
-		headers: reqHeaders,
-		body: payload
-	});
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), timeoutMs);
+	let res: Response;
+	try {
+		res = await fetch(buildUrl(path, query), {
+			method,
+			headers: reqHeaders,
+			body: payload,
+			signal: controller.signal
+		});
+	} catch (err) {
+		if (err instanceof DOMException && err.name === 'AbortError') {
+			throw new ApiClientError(0, "Délai d'attente dépassé");
+		}
+		throw err;
+	} finally {
+		clearTimeout(timer);
+	}
 
 	if (!res.ok) {
 		throw await parseError(res);

@@ -1,7 +1,16 @@
 import { enqueue, listQueue, subscribeQueue, syncAll } from '#lib/offline/queue';
-import { isOnline, subscribeNetwork } from '#lib/offline/network';
+import { isOnline, pingApi, subscribeNetwork } from '#lib/offline/network';
+import { USE_MOCK } from '#lib/api';
 import type { SyncItem } from '#lib/api/types';
 import { ui } from './ui.svelte';
+
+export const SYNC_BACKOFF_MS = [15_000, 30_000, 60_000, 120_000] as const;
+
+let backoffMs: number[] = [...SYNC_BACKOFF_MS];
+
+export function setSyncBackoffMs(delays: number[]): void {
+	backoffMs = delays.length ? delays : [...SYNC_BACKOFF_MS];
+}
 
 class SyncStore {
 	pending = $state(0);
@@ -10,6 +19,9 @@ class SyncStore {
 	lastConfirmed = $state(false);
 	#unsub: (() => void) | null = null;
 	#unsubQueue: (() => void) | null = null;
+	#retryTimer: ReturnType<typeof setTimeout> | null = null;
+	#backoffIndex = 0;
+	#resumeBound = false;
 
 	init() {
 		this.#unsub?.();
@@ -18,12 +30,49 @@ class SyncStore {
 		this.#unsub = subscribeNetwork((o) => {
 			const wasOffline = !this.online;
 			this.online = o;
-			if (o && wasOffline) void this.sync();
+			if (o && wasOffline) {
+				this.resetBackoff();
+				void this.sync();
+			}
 		});
 		this.#unsubQueue = subscribeQueue(() => {
 			void this.refresh();
 		});
-		void this.refresh().then(() => { if (this.online && this.pending > 0) void this.sync(); });
+		this.bindResumeEvents();
+		void this.refresh().then(() => {
+			if (this.pending > 0) void this.sync();
+		});
+	}
+
+	bindResumeEvents() {
+		if (this.#resumeBound || typeof window === 'undefined') return;
+		this.#resumeBound = true;
+		const resume = () => {
+			if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+			void this.refresh().then(() => {
+				if (this.pending > 0) void this.sync();
+			});
+		};
+		window.addEventListener('focus', resume);
+		document.addEventListener('visibilitychange', resume);
+	}
+
+	resetBackoff() {
+		this.#backoffIndex = 0;
+		if (this.#retryTimer) {
+			clearTimeout(this.#retryTimer);
+			this.#retryTimer = null;
+		}
+	}
+
+	scheduleRetry() {
+		if (this.#retryTimer || this.pending <= 0) return;
+		const delay = backoffMs[Math.min(this.#backoffIndex, backoffMs.length - 1)]!;
+		this.#backoffIndex = Math.min(this.#backoffIndex + 1, backoffMs.length - 1);
+		this.#retryTimer = setTimeout(() => {
+			this.#retryTimer = null;
+			void this.sync();
+		}, delay);
 	}
 
 	async refresh() {
@@ -47,20 +96,43 @@ class SyncStore {
 		return item;
 	}
 
+	async resumeAfterLogin() {
+		this.resetBackoff();
+		await this.refresh();
+		if (this.pending > 0) await this.sync();
+	}
+
 	async sync() {
 		if (this.syncing) return;
 		this.syncing = true;
 		try {
+			if (!USE_MOCK) {
+				const reachable = await pingApi();
+				this.online = reachable;
+				if (!reachable) {
+					await this.refresh();
+					this.scheduleRetry();
+					return;
+				}
+			}
 			const res = await syncAll();
 			await this.refresh();
 			this.lastConfirmed = res.synced > 0 && this.pending === 0;
-			if (this.lastConfirmed) ui.toast(`${res.synced} saisie(s) synchronisée(s)`, 'success');
-			else if (this.pending > 0) ui.toast('En attente de synchronisation', 'warning');
+			if (this.lastConfirmed) {
+				this.resetBackoff();
+				ui.toast(`${res.synced} saisie(s) synchronisée(s)`, 'success');
+			} else if (this.pending > 0) {
+				ui.toast('En attente de synchronisation', 'warning');
+				this.scheduleRetry();
+			} else {
+				this.resetBackoff();
+			}
 			if (res.failed > 0) ui.toast(`${res.failed} saisie(s) en erreur`, 'error');
 		} catch {
 			this.lastConfirmed = false;
 			await this.refresh();
 			ui.toast('En attente de synchronisation', 'warning');
+			this.scheduleRetry();
 		} finally {
 			this.syncing = false;
 			await this.refresh();

@@ -67,6 +67,7 @@ class AuthStore {
 		this.user = res.user;
 		await set(TOKEN_KEY, res.token);
 		await persistUser(res.user);
+		void import('./sync.svelte').then(({ syncStore }) => syncStore.resumeAfterLogin());
 		return res.user;
 	}
 

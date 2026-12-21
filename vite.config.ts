@@ -71,10 +71,18 @@ export default defineConfig({
 					globStrict: false,
 					globPatterns: ['client/**/*.{js,css,ico,png,svg,webp,woff,woff2,webmanifest}'],
 					navigateFallback: '/',
-					navigateFallbackDenylist: [/^\/api/],
+					navigateFallbackDenylist: [/^\/api/, /\/health$/],
 					runtimeCaching: [
 						{
-							urlPattern: ({ url }) => url.pathname.includes('/api'),
+							urlPattern: ({ url }) =>
+								url.pathname.endsWith('/health') || url.pathname.includes('/api/v1/health'),
+							handler: 'NetworkOnly'
+						},
+						{
+							urlPattern: ({ url }) =>
+								url.pathname.includes('/api') &&
+								!url.pathname.endsWith('/health') &&
+								!url.pathname.includes('/api/v1/health'),
 							handler: 'NetworkFirst',
 							options: {
 								cacheName: 'api-cache',
