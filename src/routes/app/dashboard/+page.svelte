@@ -11,7 +11,7 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import YearStatusStepper from '#lib/components/domain/YearStatusStepper.svelte';
 	import { formatDate, formatPercent } from '#lib/utils/format';
-	import type { Site, Classe } from '#lib/api';
+	import type { Site, Classe, CatechumeneActivites } from '#lib/api';
 	import { Users, CalendarCheck, Award } from '@lucide/svelte';
 	import { can } from '#lib/utils/permissions';
 	let data = $state<any>(null);
@@ -19,6 +19,7 @@
 	let error = $state('');
 	let loading = $state(true);
 	let matrix = $state<{ sites: Site[]; classes: Classe[]; users: Map<number, string>; presence: Record<number, number> } | null>(null);
+	let activites = $state<CatechumeneActivites | null>(null);
 	async function loadMatrix(yearId: number) {
 		const [sites, classes, users, results] = await Promise.all([
 			api.getSites(),
@@ -52,7 +53,12 @@
 			else if (role === 'directeur') data = await api.getDirecteurDashboard();
 			else if (role === 'catechiste') data = await api.getCatechisteDashboard();
 			else if (role === 'responsable_local') data = await api.getSiteDashboard(auth.user!.site_id || 2);
-			else if (role === 'catechumene') data = await api.getCatechumeneDashboard();
+			else if (role === 'catechumene') {
+				data = await api.getCatechumeneDashboard();
+				const enrs = await api.getEnrollments({ q: auth.user!.identifiant, per_page: 10 });
+				const mine = enrs.data.find((e) => e.catechumene.identifiant === auth.user!.identifiant);
+				if (mine) activites = await api.getCatechumeneActivites(mine.catechumene.id);
+			}
 			else if (role === 'parent') data = await api.getParentDashboard();
 			else data = { ok: true };
 		} catch (e) { error = e instanceof Error ? e.message : 'Erreur'; }
@@ -196,6 +202,27 @@
 				<StatCard label="Décision" value={data.decision_finale ? (data.decision_finale === 'admis' ? 'Admis' : 'Refusé') : 'En attente'} />
 			</div>
 		</div>
+		<div class="flex flex-wrap gap-2">
+			<a href="/app/mes-evenements"><Button variant="secondary">Mes événements</Button></a>
+		</div>
+		{#if activites}
+			<Card title="Mes mouvements">
+				{#each activites.mouvements as m (m.mouvement.id)}
+					<p class="text-sm">{m.mouvement.nom} · {m.taux == null ? '—' : formatPercent(m.taux, 1)}</p>
+				{:else}
+					<p class="text-sm text-[var(--color-muted)]">Aucun mouvement.</p>
+				{/each}
+			</Card>
+			<Card title="Mes événements">
+				{#each activites.evenements as ev (ev.evenement.id)}
+					<p class="text-sm">
+						{ev.evenement.titre}
+						{#if ev.evenement.obligatoire} · Obligatoire{/if}
+						· {ev.statut ?? 'à venir'}
+					</p>
+				{/each}
+			</Card>
+		{/if}
 	{:else if auth.user?.role === 'parent' && data}
 		{@const enfants = data.enfants ?? []}
 		{#if enfants.length > 1}

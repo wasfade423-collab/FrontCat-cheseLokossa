@@ -6,6 +6,7 @@
 	import Input from '#lib/components/ui/Input.svelte';
 	let year = $state<Year | null>(null);
 	let levels = $state<LevelSettings[]>([]);
+	let poids = $state(10);
 	let fromPrev = $state('');
 	let locked = $state(false);
 	let figeLe = $state<string | null>(null);
@@ -14,13 +15,14 @@
 		year = years.find((y) => y.statut !== 'cloturee') || years.at(-1)!;
 		const s = await api.getYearSettings(year.id);
 		levels = s.levels;
+		poids = s.poids_mouvements ?? 10;
 		fromPrev = s.repris_de || '';
 		figeLe = s.fige_le ?? null;
 		locked = year.statut !== 'preparee';
 	}
 	async function save() {
 		if (!year) return;
-		await api.updateYearSettings(year.id, levels);
+		await api.updateYearSettings(year.id, levels, Number(poids));
 		ui.toast('Paramètres enregistrés', 'success');
 	}
 	$effect(() => { void load(); });
@@ -29,6 +31,17 @@
 	<h1 class="font-serif text-2xl text-[var(--color-primary)]">Paramètres de l'année</h1>
 	{#if fromPrev}<p class="text-sm text-[var(--color-muted)]">Repris de {fromPrev}</p>{/if}
 	{#if locked && year}<p class="rounded-xl bg-[var(--color-accent-50)] px-3 py-2 text-sm">Figé le {figeLe ?? '—'}</p>{/if}
+	<Card title="Présence aux mouvements">
+		<Input
+			label="Poids de la présence aux mouvements (%)"
+			type="number"
+			min="0"
+			max="100"
+			bind:value={poids}
+			disabled={locked}
+			hint="Proposé à 10 % ou repris de l'année précédente. Figé au lancement."
+		/>
+	</Card>
 	<div class="space-y-3">
 		{#each levels as l, i}
 			<Card title={'Niveau ' + l.level_id}>

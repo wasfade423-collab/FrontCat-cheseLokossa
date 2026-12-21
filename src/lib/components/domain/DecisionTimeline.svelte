@@ -3,12 +3,29 @@
 	import DecisionBadge from './DecisionBadge.svelte';
 	let { row }: { row: ResultRow } = $props();
 	const steps = $derived([
-		{ label: 'Automatique', value: row.decision_auto, motif: null },
+		{ label: 'Automatique', value: row.decision_auto, motif: row.motif_auto ?? null },
 		{ label: 'Comité', value: row.decision_comite, motif: row.motif_comite },
 		{ label: 'Curé', value: row.decision_cure, motif: row.motif_cure },
 		{ label: 'Finale', value: row.decision_finale, motif: null }
 	]);
 </script>
+<div class="mb-4 rounded-xl bg-[var(--color-primary-50)] p-3 text-sm">
+	<p>Moyenne : <strong>{row.moyenne ?? '—'}</strong></p>
+	<p>Catéchèse : <strong>{row.taux_presence_catechese} %</strong></p>
+	<p>
+		Mouvements :
+		<strong>{row.taux_mouvements == null ? '—' : `${row.taux_mouvements} %`}</strong>
+		· poids {row.poids_mouvements} %
+	</p>
+	<p>Taux global : <strong>{row.taux_presence} %</strong></p>
+	<p>
+		Retraite :
+		<strong
+			>{row.retraite_ok == null ? 'non concerné' : row.retraite_ok ? 'présent' : 'absent / non saisi'}</strong
+		>
+	</p>
+	{#if row.motif_auto}<p class="mt-1 text-[var(--color-danger)]">{row.motif_auto}</p>{/if}
+</div>
 <ol class="space-y-4">
 	{#each steps as s, i}
 		<li class="relative pl-6">

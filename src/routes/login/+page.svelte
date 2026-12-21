@@ -21,7 +21,11 @@
 		{ id: 'catechiste2', label: 'Catéchiste Ste-Anne', hint: 'Station Sainte-Anne' },
 		{ id: 'responsable1', label: 'Responsable local', hint: 'Station Sainte-Anne' },
 		{ id: 'kt001', label: 'Catéchumène', hint: 'Espace élève' },
-		{ id: 'admin', label: 'Admin', hint: 'Comptes et audit' }
+		{ id: 'admin', label: 'Admin', hint: 'Comptes et audit' },
+		{ id: 'parent1', label: 'Parent (2 enfants)', hint: 'Lecture seule' },
+		{ id: 'parent2', label: 'Parent', hint: 'Un enfant' },
+		{ id: 'mouv1', label: 'Resp. Chorale', hint: 'Sainte-Anne' },
+		{ id: 'mouv2', label: 'Resp. Lecteurs', hint: 'Paroisse' }
 	];
 
 	async function submit(e: Event) {
