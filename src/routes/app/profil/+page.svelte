@@ -10,6 +10,7 @@
 	import Input from '#lib/components/ui/Input.svelte';
 	import ThemeToggle from '#lib/components/ui/ThemeToggle.svelte';
 	import { theme } from '#lib/stores/theme.svelte';
+	import { pwa } from '#lib/stores/pwa.svelte';
 	import type { NotificationPreferences } from '#lib/api';
 
 	let current = $state('');
@@ -20,7 +21,6 @@
 	let nextError = $state('');
 	let nomError = $state('');
 	let prenomsError = $state('');
-	let deferredPrompt = $state<any>(null);
 	let prefs = $state<NotificationPreferences | null>(null);
 
 	$effect(() => {
@@ -34,15 +34,6 @@
 			nom = auth.user.nom;
 			prenoms = auth.user.prenoms;
 		}
-	});
-
-	$effect(() => {
-		const handler = (e: Event) => {
-			e.preventDefault();
-			deferredPrompt = e;
-		};
-		window.addEventListener('beforeinstallprompt', handler as any);
-		return () => window.removeEventListener('beforeinstallprompt', handler as any);
 	});
 
 	async function saveProfile() {
@@ -150,18 +141,38 @@
 					}
 				}}>Activer les notifications</Button
 			>
-			{#if deferredPrompt}
+			{#if pwa.showInstallAction}
 				<Button
 					onclick={async () => {
-						await deferredPrompt.prompt();
-						deferredPrompt = null;
-					}}>Installer l'application</Button
+						const result = await pwa.install();
+						if (result === 'accepted') {
+							ui.toast('Catéchèse Paroissiale a été ajoutée à l’écran d’accueil.', 'success');
+						}
+					}}
+					loading={pwa.installing}>Installer l'application</Button
 				>
+			{:else if pwa.standalone || pwa.installed}
+				<p class="self-center text-sm text-[var(--color-muted)]">Application installée</p>
 			{/if}
 			<Button variant="secondary" onclick={() => syncStore.sync()} disabled={!syncStore.pending}
 				>Synchroniser ({syncStore.pending})</Button
 			>
 		</div>
+		{#if pwa.showInstallAction && (pwa.guideOpen || pwa.ios || !pwa.canPrompt)}
+			<div class="mt-3 rounded-xl bg-[var(--color-primary-50)] p-3 text-sm text-[var(--color-text)]">
+				{#if pwa.ios}
+					<p>
+						Sur iPhone ou iPad : appuyez sur <strong>Partager</strong> puis
+						<strong>Sur l’écran d’accueil</strong>.
+					</p>
+				{:else}
+					<p>
+						Menu <strong>⋮</strong> → <strong>Installer l’application</strong> /
+						<strong>Ajouter à l’écran d’accueil</strong>
+					</p>
+				{/if}
+			</div>
+		{/if}
 	</Card>
 	{#if USE_MOCK}
 		<button

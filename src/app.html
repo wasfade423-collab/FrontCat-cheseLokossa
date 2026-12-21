@@ -4,12 +4,15 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<meta name="theme-color" content="#1B355B" />
+		<meta name="mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 		<meta name="apple-mobile-web-app-title" content="Catéchèse" />
 		<meta name="description" content="Plateforme de gestion de la catéchèse paroissiale" />
+		<link rel="manifest" href="/manifest.webmanifest" />
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 		<link rel="apple-touch-icon" href="/pwa-192.png" />
+		<link rel="apple-touch-icon" sizes="192x192" href="/pwa-192.png" />
 		<script>
 			(function () {
 				try {
@@ -25,6 +28,21 @@
 					var meta = document.querySelector('meta[name="theme-color"]');
 					if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B101B' : '#1B355B');
 				} catch (e) {}
+			})();
+		</script>
+		<script>
+			(function () {
+				window.__catechesePwa = { deferredPrompt: null, installed: false };
+				window.addEventListener('beforeinstallprompt', function (event) {
+					event.preventDefault();
+					window.__catechesePwa.deferredPrompt = event;
+					window.dispatchEvent(new Event('catechese-pwa-available'));
+				});
+				window.addEventListener('appinstalled', function () {
+					window.__catechesePwa.deferredPrompt = null;
+					window.__catechesePwa.installed = true;
+					window.dispatchEvent(new Event('catechese-pwa-installed'));
+				});
 			})();
 		</script>
 		%sveltekit.head%

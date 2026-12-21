@@ -31,13 +31,14 @@ function chunk(type, data) {
 	return Buffer.concat([len, typeBuf, data, crcBuf]);
 }
 
-function makePng(size) {
+function makePng(size, { maskable = false } = {}) {
 	const raw = Buffer.alloc((size * 4 + 1) * size);
-	const arm = Math.max(2, Math.round(size * 0.06));
+	const scale = maskable ? 0.72 : 1;
+	const arm = Math.max(2, Math.round(size * 0.06 * scale));
 	const cx = Math.floor(size / 2);
 	const cy = Math.floor(size / 2);
-	const halfV = Math.round(size * 0.32);
-	const halfH = Math.round(size * 0.28);
+	const halfV = Math.round(size * 0.32 * scale);
+	const halfH = Math.round(size * 0.28 * scale);
 
 	for (let y = 0; y < size; y++) {
 		const row = y * (size * 4 + 1);
@@ -76,4 +77,8 @@ for (const size of [192, 512]) {
 	const out = join(staticDir, `pwa-${size}.png`);
 	writeFileSync(out, makePng(size));
 	console.log('wrote', out);
+
+	const maskableOut = join(staticDir, `pwa-${size}-maskable.png`);
+	writeFileSync(maskableOut, makePng(size, { maskable: true }));
+	console.log('wrote', maskableOut);
 }
