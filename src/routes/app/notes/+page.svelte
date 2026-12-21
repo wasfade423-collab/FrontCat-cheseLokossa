@@ -69,11 +69,15 @@
 			absent: !!absents[e.id]
 		}));
 		try {
-			const { synced } = await persistThenSync('grade', {
-				evaluation_id: evaluationId,
-				class_id: auth.user!.class_id!,
-				items
-			});
+			const { synced } = await persistThenSync(
+				'grade',
+				{
+					evaluation_id: evaluationId,
+					class_id: auth.user!.class_id!,
+					items
+				},
+				`/app/notes?evaluation_id=${evaluationId}`
+			);
 			await syncStore.refresh();
 			if (synced) ui.toast('Notes enregistrées', 'success');
 			else ui.toast('En attente de synchronisation', 'warning');

@@ -72,11 +72,15 @@
 			return;
 		}
 		try {
-			const { synced } = await persistThenSync('repetition_presence', {
-				repetition_id: rid,
-				items,
-				motif: motifCorrection || undefined
-			});
+			const { synced } = await persistThenSync(
+				'repetition_presence',
+				{
+					repetition_id: rid,
+					items,
+					motif: motifCorrection || undefined
+				},
+				`/app/mes-mouvements/${mouvementId}/repetitions/${rid}`
+			);
 			await syncStore.refresh();
 			if (synced) ui.toast('Présences enregistrées', 'success');
 			else ui.toast('En attente de synchronisation', 'warning');

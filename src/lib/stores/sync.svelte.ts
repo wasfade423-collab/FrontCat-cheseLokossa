@@ -1,4 +1,12 @@
-import { enqueue, listQueue, subscribeQueue, syncAll } from '#lib/offline/queue';
+import {
+	enqueue,
+	isRetryable,
+	isValidationError,
+	listQueue,
+	subscribeQueue,
+	syncAll,
+	type QueueItem
+} from '#lib/offline/queue';
 import { isOnline, pingApi, subscribeNetwork } from '#lib/offline/network';
 import { USE_MOCK } from '#lib/api';
 import type { SyncItem } from '#lib/api/types';
@@ -14,6 +22,8 @@ export function setSyncBackoffMs(delays: number[]): void {
 
 class SyncStore {
 	pending = $state(0);
+	retryable = $state(0);
+	validationErrors = $state<QueueItem[]>([]);
 	online = $state(true);
 	syncing = $state(false);
 	lastConfirmed = $state(false);
@@ -40,7 +50,7 @@ class SyncStore {
 		});
 		this.bindResumeEvents();
 		void this.refresh().then(() => {
-			if (this.pending > 0) void this.sync();
+			if (this.retryable > 0) void this.sync();
 		});
 	}
 
@@ -50,7 +60,7 @@ class SyncStore {
 		const resume = () => {
 			if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
 			void this.refresh().then(() => {
-				if (this.pending > 0) void this.sync();
+				if (this.retryable > 0) void this.sync();
 			});
 		};
 		window.addEventListener('focus', resume);
@@ -66,7 +76,7 @@ class SyncStore {
 	}
 
 	scheduleRetry() {
-		if (this.#retryTimer || this.pending <= 0) return;
+		if (this.#retryTimer || this.retryable <= 0) return;
 		const delay = backoffMs[Math.min(this.#backoffIndex, backoffMs.length - 1)]!;
 		this.#backoffIndex = Math.min(this.#backoffIndex + 1, backoffMs.length - 1);
 		this.#retryTimer = setTimeout(() => {
@@ -78,6 +88,8 @@ class SyncStore {
 	async refresh() {
 		const q = await listQueue();
 		this.pending = q.length;
+		this.retryable = q.filter(isRetryable).length;
+		this.validationErrors = q.filter(isValidationError);
 	}
 
 	/** Wrapper: queue attendance payload for offline sync. */
@@ -99,7 +111,7 @@ class SyncStore {
 	async resumeAfterLogin() {
 		this.resetBackoff();
 		await this.refresh();
-		if (this.pending > 0) await this.sync();
+		if (this.retryable > 0) await this.sync();
 	}
 
 	async sync() {
@@ -117,17 +129,21 @@ class SyncStore {
 			}
 			const res = await syncAll();
 			await this.refresh();
-			this.lastConfirmed = res.synced > 0 && this.pending === 0;
+			this.lastConfirmed = res.synced > 0 && this.retryable === 0 && this.validationErrors.length === 0;
 			if (this.lastConfirmed) {
 				this.resetBackoff();
 				ui.toast(`${res.synced} saisie(s) synchronisée(s)`, 'success');
-			} else if (this.pending > 0) {
+			} else if (this.retryable > 0) {
 				ui.toast('En attente de synchronisation', 'warning');
 				this.scheduleRetry();
 			} else {
 				this.resetBackoff();
 			}
-			if (res.failed > 0) ui.toast(`${res.failed} saisie(s) en erreur`, 'error');
+			if (this.validationErrors.length > 0) {
+				ui.toast(`${this.validationErrors.length} saisie(s) à corriger`, 'error');
+			} else if (res.failed > 0) {
+				ui.toast(`${res.failed} saisie(s) en erreur`, 'error');
+			}
 		} catch {
 			this.lastConfirmed = false;
 			await this.refresh();

@@ -354,6 +354,9 @@ export interface SyncResult {
 		client_id: string;
 		ok: boolean;
 		error?: string;
+		status?: number;
+		code?: string;
+		details?: Record<string, string[]>;
 	}[];
 }
 

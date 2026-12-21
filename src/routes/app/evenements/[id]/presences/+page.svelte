@@ -80,12 +80,16 @@
 			return;
 		}
 		try {
-			const { synced } = await persistThenSync('evenement_presence', {
-				evenement_id: id,
-				class_id: classId,
-				items,
-				motif: motifCorrection || undefined
-			});
+			const { synced } = await persistThenSync(
+				'evenement_presence',
+				{
+					evenement_id: id,
+					class_id: classId,
+					items,
+					motif: motifCorrection || undefined
+				},
+				`/app/evenements/${id}/presences`
+			);
 			await syncStore.refresh();
 			if (synced) ui.toast('Présences enregistrées', 'success');
 			else ui.toast('En attente de synchronisation', 'warning');

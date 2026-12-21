@@ -2228,7 +2228,15 @@ export const mockApi: Api = {
 			} catch (err) {
 				const message =
 					err instanceof ApiClientError ? err.message : 'Erreur de synchronisation';
-				results.push({ client_id: item.client_id, ok: false, error: message });
+				const status = err instanceof ApiClientError ? err.status : undefined;
+				results.push({
+					client_id: item.client_id,
+					ok: false,
+					error: message,
+					status,
+					code: status === 422 ? 'validation_error' : undefined,
+					details: err instanceof ApiClientError ? err.errors : undefined
+				});
 			}
 		}
 		await saveDb();

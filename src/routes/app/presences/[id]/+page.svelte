@@ -76,11 +76,15 @@
 			return;
 		}
 		try {
-			const { synced } = await persistThenSync('attendance', {
-				session_id: sessionId,
-				items,
-				motif: motifCorrection || undefined
-			});
+			const { synced } = await persistThenSync(
+				'attendance',
+				{
+					session_id: sessionId,
+					items,
+					motif: motifCorrection || undefined
+				},
+				`/app/presences/${sessionId}`
+			);
 			await syncStore.refresh();
 			if (synced) ui.toast('Présences enregistrées', 'success');
 			else ui.toast('En attente de synchronisation', 'warning');

@@ -13,12 +13,14 @@ export interface PersistResult {
  */
 export async function persistThenSync(
 	type: SyncItem['type'],
-	payload: SyncItem['payload']
+	payload: SyncItem['payload'],
+	href?: string
 ): Promise<PersistResult> {
 	const item = await enqueue({
 		type,
 		payload,
-		client_id: crypto.randomUUID()
+		client_id: crypto.randomUUID(),
+		href
 	});
 
 	let synced = false;

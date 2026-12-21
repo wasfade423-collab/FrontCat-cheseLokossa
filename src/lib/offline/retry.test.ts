@@ -94,6 +94,7 @@ describe('Étape 5 — timeout et reprise automatique', () => {
 	it('augmente le backoff avec fake timers puis reprend sur visibilitychange', async () => {
 		vi.useFakeTimers();
 		syncStore.pending = 1;
+		syncStore.retryable = 1;
 		const syncSpy = vi.spyOn(syncStore, 'sync').mockResolvedValue();
 
 		syncStore.scheduleRetry();
