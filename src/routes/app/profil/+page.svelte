@@ -10,6 +10,7 @@
 	import Input from '#lib/components/ui/Input.svelte';
 	import ThemeToggle from '#lib/components/ui/ThemeToggle.svelte';
 	import { theme } from '#lib/stores/theme.svelte';
+	import type { NotificationPreferences } from '#lib/api';
 
 	let current = $state('');
 	let next = $state('');
@@ -20,6 +21,13 @@
 	let nomError = $state('');
 	let prenomsError = $state('');
 	let deferredPrompt = $state<any>(null);
+	let prefs = $state<NotificationPreferences | null>(null);
+
+	$effect(() => {
+		if (auth.user?.role === 'parent') {
+			void api.getNotificationPreferences().then((p) => (prefs = p));
+		}
+	});
 
 	$effect(() => {
 		if (auth.user) {
@@ -98,6 +106,34 @@
 			<Button onclick={changePwd}>Changer</Button>
 		</div>
 	</Card>
+	{#if auth.user?.role === 'parent' && prefs}
+		<Card title="Préférences de notification">
+			<div class="space-y-2 text-sm">
+				{#each [
+					['evenement', 'Événements'],
+					['absence', 'Absences'],
+					['evaluation', 'Évaluations'],
+					['decision', 'Décisions'],
+					['bulletin', 'Bulletins'],
+					['repetition', 'Répétitions']
+				] as [key, label]}
+					<label class="flex items-center gap-2">
+						<input
+							type="checkbox"
+							class="h-5 w-5"
+							checked={prefs[key as keyof NotificationPreferences]}
+							onchange={async (e) => {
+								const checked = (e.currentTarget as HTMLInputElement).checked;
+								prefs = await api.updateNotificationPreferences({ [key]: checked });
+								ui.toast('Préférences enregistrées', 'success');
+							}}
+						/>
+						{label}
+					</label>
+				{/each}
+			</div>
+		</Card>
+	{/if}
 	<Card title="Apparence">
 		<p class="mb-3 text-sm text-[var(--color-muted)]">Thème actuel : {theme.theme === 'dark' ? 'Sombre' : 'Clair'}</p>
 		<ThemeToggle />
