@@ -73,6 +73,29 @@ describe('Étape 3 — restore hors-ligne', () => {
 		expect(auth.user).toBeNull();
 	});
 
+	it('en mode démo hors-ligne, restore conserve la session mock et le profil local', async () => {
+		const { mockApi, setMockToken } = await import('#lib/api/mock/mockApi');
+		const { resetDb } = await import('#lib/api/mock/db');
+		await resetDb();
+		Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+
+		const logged = await mockApi.login('catechiste1', 'Demo1234');
+		await set(TOKEN_KEY, logged.token);
+		await set(USER_KEY, logged.user);
+		setMockToken(logged.token);
+
+		auth.user = null;
+		auth.token = null;
+		await auth.restore();
+
+		expect(auth.token).toBe(logged.token);
+		expect(auth.user).toEqual(
+			expect.objectContaining({ identifiant: 'catechiste1', id: logged.user.id })
+		);
+		setMockToken(null);
+		Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+	});
+
 	it('enregistre le profil local à la connexion', async () => {
 		vi.spyOn(api, 'login').mockResolvedValue({ token: 'tok-login', user: cached });
 

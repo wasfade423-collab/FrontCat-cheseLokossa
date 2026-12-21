@@ -41,6 +41,7 @@ describe('Étape 1 — saisie IndexedDB + client_id', () => {
 		for (const rel of SCREEN_FILES) {
 			const source = readFileSync(join(root, rel), 'utf8');
 			expect(source).toContain('persistThenSync');
+			expect(source).toContain("pendingLabel = 'En attente de synchronisation'");
 			expect(source).not.toContain('syncStore.online');
 			expect(source).not.toMatch(/api\.put(SessionAttendances|EvaluationGrades|EvenementPresences|RepetitionPresences)/);
 		}

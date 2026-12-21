@@ -1,9 +1,21 @@
+import { USE_MOCK } from '#lib/api';
+
 type Listener = (online: boolean) => void;
 
 const listeners = new Set<Listener>();
 
 export function isOnline() {
 	return typeof navigator === 'undefined' ? true : navigator.onLine;
+}
+
+/**
+ * En mode démo, `mockApi.sync()` répond en mémoire sans réseau.
+ * Le mode Avion (`navigator.onLine === false`) doit donc bloquer la synchro
+ * pour que la file IndexedDB reste visible. En mode réel, on ne s'appuie
+ * jamais sur `navigator.onLine` : `pingApi()` / `fetch()` restent la source de vérité.
+ */
+export function shouldDeferMockSync() {
+	return USE_MOCK && !isOnline();
 }
 
 export function subscribeNetwork(fn: Listener) {

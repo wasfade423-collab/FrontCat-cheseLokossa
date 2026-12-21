@@ -9,7 +9,7 @@ import {
 	type QueueItem
 } from '#lib/offline/queue';
 import { auth } from './auth.svelte';
-import { isOnline, pingApi, subscribeNetwork } from '#lib/offline/network';
+import { isOnline, pingApi, shouldDeferMockSync, subscribeNetwork } from '#lib/offline/network';
 import { USE_MOCK } from '#lib/api';
 import type { SyncItem } from '#lib/api/types';
 import { ui } from './ui.svelte';
@@ -121,7 +121,14 @@ class SyncStore {
 		if (this.syncing) return;
 		this.syncing = true;
 		try {
-			if (!USE_MOCK) {
+			if (USE_MOCK) {
+				this.online = isOnline();
+				if (shouldDeferMockSync()) {
+					await this.refresh();
+					this.scheduleRetry();
+					return;
+				}
+			} else {
 				const reachable = await pingApi();
 				this.online = reachable;
 				if (!reachable) {

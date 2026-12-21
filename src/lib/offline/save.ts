@@ -1,9 +1,17 @@
 import type { SyncItem } from '#lib/api/types';
+import { isOnline, shouldDeferMockSync } from './network';
 import { currentQueueUserId, enqueue, listQueue, syncAll, type QueueItem } from './queue';
 
 export interface PersistResult {
 	item: QueueItem;
 	synced: boolean;
+}
+
+async function refreshSyncUi(options?: { scheduleRetry?: boolean }) {
+	const { syncStore } = await import('#lib/stores/sync.svelte');
+	syncStore.online = isOnline();
+	await syncStore.refresh();
+	if (options?.scheduleRetry) syncStore.scheduleRetry();
 }
 
 /**
@@ -24,6 +32,11 @@ export async function persistThenSync(
 		user_id: currentQueueUserId() ?? undefined
 	});
 
+	if (shouldDeferMockSync()) {
+		await refreshSyncUi({ scheduleRetry: true });
+		return { item, synced: false };
+	}
+
 	let synced = false;
 	try {
 		const result = await syncAll();
@@ -34,5 +47,6 @@ export async function persistThenSync(
 		synced = false;
 	}
 
+	await refreshSyncUi();
 	return { item, synced };
 }

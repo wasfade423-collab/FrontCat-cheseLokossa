@@ -6,6 +6,7 @@
 - Mode mock activé par défaut (`VITE_USE_MOCK=true`) pour la démo client.
 - Token d'auth persisté dans IndexedDB (`idb-keyval`), pas dans l'URL.
 - File hors-ligne IndexedDB pour présences et notes ; sync via `POST /sync`.
+- En mode démo (`VITE_USE_MOCK=true`), le mode Avion (`navigator.onLine === false`) bloque `mockApi.sync()` : les saisies restent en file jusqu’au retour du réseau. En mode réel, la joignabilité reste déterminée par `pingApi()` / `fetch()`, jamais par `navigator.onLine` seul.
 - Calculs pédagogiques (moyenne, présence, décisions, clôture) implémentés dans le mock pour coller au futur back.
 - Bulletins / attestations mock : HTML Blob + ouverture / impression.
 - Icônes PWA : croix stylisée or sur fond bleu profond (#1F3A5F).

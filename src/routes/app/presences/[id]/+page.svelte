@@ -104,8 +104,13 @@
 				`/app/presences/${sessionId}`
 			);
 			await syncStore.refresh();
-			if (synced) ui.toast('Présences enregistrées', 'success');
-			else ui.toast('En attente de synchronisation', 'warning');
+			if (synced) {
+				pendingLabel = null;
+				ui.toast('Présences enregistrées', 'success');
+			} else {
+				pendingLabel = 'En attente de synchronisation';
+				ui.toast('En attente de synchronisation', 'warning');
+			}
 		} catch (e) {
 			ui.toast(e instanceof Error ? e.message : 'Erreur', 'error');
 		}
