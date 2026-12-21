@@ -23,9 +23,10 @@ export async function persistThenSync(
 
 	let synced = false;
 	try {
-		await syncAll();
+		const result = await syncAll();
 		const remaining = await listQueue();
-		synced = !remaining.some((row) => row.client_id === item.client_id);
+		synced =
+			result.synced > 0 && !remaining.some((row) => row.client_id === item.client_id);
 	} catch {
 		synced = false;
 	}

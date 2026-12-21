@@ -1,5 +1,5 @@
 import { get, set } from 'idb-keyval';
-import { api, type SyncItem } from '#lib/api';
+import { api, InvalidResponseError, type SyncItem, type SyncResult } from '#lib/api';
 
 const QUEUE_KEY = 'catechese-offline-queue';
 
@@ -46,15 +46,27 @@ export async function removeFromQueue(clientId: string) {
 /** Alias for removeFromQueue */
 export const remove = removeFromQueue;
 
+function assertSyncResult(payload: unknown): SyncResult {
+	if (!payload || typeof payload !== 'object') {
+		throw new InvalidResponseError('Réponse de synchronisation invalide');
+	}
+	const results = (payload as SyncResult).results;
+	if (!Array.isArray(results)) {
+		throw new InvalidResponseError('Réponse de synchronisation invalide');
+	}
+	return payload as SyncResult;
+}
+
 export async function syncAll() {
 	const items = await read();
 	if (!items.length) return { synced: 0, failed: 0 };
-	const { results } = await api.sync(items);
-	const failedIds = new Set(results.filter((r) => !r.ok).map((r) => r.client_id));
+	const payload = assertSyncResult(await api.sync(items));
+	const results = payload.results;
+	const failedIds = new Set(results.filter((r) => r.ok !== true).map((r) => r.client_id));
 	const remaining: QueueItem[] = [];
 	for (const item of items) {
 		const r = results.find((x) => x.client_id === item.client_id);
-		if (!r?.ok) {
+		if (r?.ok !== true) {
 			remaining.push({ ...item, error: r?.error || 'Échec' });
 		}
 	}

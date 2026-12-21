@@ -7,6 +7,7 @@ class SyncStore {
 	pending = $state(0);
 	online = $state(true);
 	syncing = $state(false);
+	lastConfirmed = $state(false);
 	#unsub: (() => void) | null = null;
 
 	init() {
@@ -47,10 +48,14 @@ class SyncStore {
 		try {
 			const res = await syncAll();
 			await this.refresh();
-			if (res.synced > 0) ui.toast(`${res.synced} saisie(s) synchronisée(s)`, 'success');
+			this.lastConfirmed = res.synced > 0 && this.pending === 0;
+			if (this.lastConfirmed) ui.toast(`${res.synced} saisie(s) synchronisée(s)`, 'success');
+			else if (this.pending > 0) ui.toast('En attente de synchronisation', 'warning');
 			if (res.failed > 0) ui.toast(`${res.failed} saisie(s) en erreur`, 'error');
 		} catch {
-			ui.toast('Synchronisation impossible', 'error');
+			this.lastConfirmed = false;
+			await this.refresh();
+			ui.toast('En attente de synchronisation', 'warning');
 		} finally {
 			this.syncing = false;
 			await this.refresh();

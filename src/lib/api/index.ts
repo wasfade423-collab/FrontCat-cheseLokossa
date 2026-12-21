@@ -18,6 +18,7 @@ export async function initApi(token?: string | null): Promise<void> {
 
 export {
 	ApiClientError,
+	InvalidResponseError,
 	setTokenGetter,
 	setUnauthorizedHandler,
 	configureClient

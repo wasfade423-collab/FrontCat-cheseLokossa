@@ -33,6 +33,7 @@ const routes: Record<string, Role[]> = {
 	'/app/utilisateurs': ['admin', 'cure'],
 	'/app/audit': ['admin'],
 	'/app/profil': [...ALL_STAFF, 'parent', 'responsable_mouvement'],
+	'/app/sync': [...ALL_STAFF, 'parent', 'responsable_mouvement'],
 	'/app/evenements': [
 		'cure',
 		'directeur',
