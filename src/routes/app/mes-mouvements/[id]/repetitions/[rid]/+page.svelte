@@ -7,10 +7,14 @@
 		type Repetition,
 		type RepetitionPresence
 	} from '#lib/api';
+	import { auth } from '#lib/stores/auth.svelte';
 	import { ui } from '#lib/stores/ui.svelte';
 	import { syncStore } from '#lib/stores/sync.svelte';
-	import { enqueue } from '#lib/offline/queue';
+	import { persistThenSync } from '#lib/offline/save';
+	import { listQueue } from '#lib/offline/queue';
+	import { mergePendingRepetitionPresences, pendingBadge } from '#lib/offline/pending';
 	import AttendanceRow from '#lib/components/domain/AttendanceRow.svelte';
+	import PendingSyncBadge from '#lib/components/domain/PendingSyncBadge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Input from '#lib/components/ui/Input.svelte';
@@ -27,6 +31,7 @@
 	let motifCorrection = $state('');
 	let loading = $state(true);
 	let error = $state('');
+	let pendingLabel = $state<string | null>(null);
 
 	async function load() {
 		loading = true;
@@ -36,18 +41,46 @@
 			repetition = reps.find((r) => r.id === rid) ?? null;
 			if (!repetition) throw new Error('Répétition introuvable');
 			membres = await api.getMouvementMembres(mouvementId);
-			const existing = await api.getRepetitionPresences(rid);
+			let existing: RepetitionPresence[] = [];
+			try {
+				existing = await api.getRepetitionPresences(rid);
+			} catch {
+				existing = [];
+			}
+			const merged = mergePendingRepetitionPresences(
+				existing,
+				await listQueue(),
+				auth.user?.id ?? null,
+				rid
+			);
+			pendingLabel = merged.pending ? pendingBadge(merged.pending) : null;
 			const nextMap: Record<number, PresenceStatus> = {};
 			const nextMotifs: Record<number, string> = {};
 			for (const m of membres) {
-				const row = existing.find((a) => a.enrollment_id === m.enrollment_id);
+				const row = merged.items.find((a) => a.enrollment_id === m.enrollment_id);
 				nextMap[m.enrollment_id] = row?.statut || 'present';
 				nextMotifs[m.enrollment_id] = row?.motif ?? '';
 			}
 			map = nextMap;
 			motifs = nextMotifs;
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Erreur';
+			const merged = mergePendingRepetitionPresences(
+				[],
+				await listQueue(),
+				auth.user?.id ?? null,
+				rid
+			);
+			pendingLabel = merged.pending ? pendingBadge(merged.pending) : null;
+			if (merged.pending) {
+				repetition = repetition ?? {
+					id: rid,
+					mouvement_id: mouvementId,
+					date: '',
+					presences_saisies: false
+				};
+			} else {
+				error = e instanceof Error ? e.message : 'Erreur';
+			}
 		} finally {
 			loading = false;
 		}
@@ -72,17 +105,18 @@
 			return;
 		}
 		try {
-			if (!syncStore.online) {
-				await enqueue({
-					type: 'repetition_presence',
-					payload: { repetition_id: rid, items, motif: motifCorrection || undefined }
-				});
-				await syncStore.refresh();
-				ui.toast('Enregistré hors-ligne', 'success');
-			} else {
-				await api.putRepetitionPresences(rid, items, motifCorrection || undefined);
-				ui.toast('Présences enregistrées', 'success');
-			}
+			const { synced } = await persistThenSync(
+				'repetition_presence',
+				{
+					repetition_id: rid,
+					items,
+					motif: motifCorrection || undefined
+				},
+				`/app/mes-mouvements/${mouvementId}/repetitions/${rid}`
+			);
+			await syncStore.refresh();
+			if (synced) ui.toast('Présences enregistrées', 'success');
+			else ui.toast('En attente de synchronisation', 'warning');
 		} catch (e) {
 			ui.toast(e instanceof Error ? e.message : 'Erreur', 'error');
 		}
@@ -111,6 +145,7 @@
 			<div>
 				<h1 class="font-serif text-2xl text-[var(--color-primary)]">Saisie des présences</h1>
 				<p class="text-sm text-[var(--color-muted)]">{repetition.intitule || 'Répétition'} · {formatDate(repetition.date)}</p>
+				<PendingSyncBadge label={pendingLabel} />
 			</div>
 			<div class="flex gap-2">
 				<Button variant="secondary" onclick={allPresent}>Tous présents</Button>

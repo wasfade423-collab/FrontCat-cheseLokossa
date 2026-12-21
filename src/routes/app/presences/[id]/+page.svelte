@@ -4,8 +4,11 @@
 	import { auth } from '#lib/stores/auth.svelte';
 	import { ui } from '#lib/stores/ui.svelte';
 	import { syncStore } from '#lib/stores/sync.svelte';
-	import { enqueue } from '#lib/offline/queue';
+	import { persistThenSync } from '#lib/offline/save';
+	import { listQueue } from '#lib/offline/queue';
+	import { mergePendingAttendances, pendingBadge } from '#lib/offline/pending';
 	import AttendanceRow from '#lib/components/domain/AttendanceRow.svelte';
+	import PendingSyncBadge from '#lib/components/domain/PendingSyncBadge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Input from '#lib/components/ui/Input.svelte';
 	import Skeleton from '#lib/components/ui/Skeleton.svelte';
@@ -22,37 +25,52 @@
 	let locked = $state(false);
 	let lockReason = $state('');
 	let classId = $state(0);
+	let pendingLabel = $state<string | null>(null);
 	const sessionId = $derived(Number(page.params.id));
 	const readOnly = $derived(auth.user?.role === 'responsable_local' || locked);
 
 	async function load() {
 		loading = true;
-		const sessions = await api.getSessions({});
-		const session = sessions.find((s) => s.id === sessionId);
-		sessionDate = session?.date || '';
-		sessionLabel = session?.intitule || (session?.type === 'messe' ? 'Messe' : 'Séance');
-		classId = session?.class_id || 0;
+		try {
+			const sessions = await api.getSessions({});
+			const session = sessions.find((s) => s.id === sessionId);
+			sessionDate = session?.date || '';
+			sessionLabel = session?.intitule || (session?.type === 'messe' ? 'Messe' : 'Séance');
+			classId = session?.class_id || 0;
+		} catch {
+			classId = classId || 0;
+		}
 		if (!classId) {
+			const merged = mergePendingAttendances([], await listQueue(), auth.user?.id ?? null, sessionId);
+			pendingLabel = merged.pending ? pendingBadge(merged.pending) : null;
 			loading = false;
 			return;
 		}
-		const [res, existing, lock] = await Promise.all([
-			api.getEnrollments({ class_id: classId, year_id: 2 }),
-			api.getSessionAttendances(sessionId),
-			api.getClassLock(classId)
-		]);
+		let existing: Attendance[] = [];
+		try {
+			const [res, attendances, lock] = await Promise.all([
+				api.getEnrollments({ class_id: classId, year_id: 2 }),
+				api.getSessionAttendances(sessionId),
+				api.getClassLock(classId)
+			]);
+			enrollments = res.data;
+			existing = attendances;
+			locked = lock.locked;
+			lockReason = lock.reason ?? '';
+		} catch {
+			/* hors-ligne : on affiche quand même les saisies locales */
+		}
+		const merged = mergePendingAttendances(existing, await listQueue(), auth.user?.id ?? null, sessionId);
+		pendingLabel = merged.pending ? pendingBadge(merged.pending) : null;
 		const nextMap: Record<number, PresenceStatus> = {};
 		const nextMotifs: Record<number, string> = {};
-		for (const e of res.data) {
-			const row = existing.find((a) => a.enrollment_id === e.id);
+		for (const e of enrollments) {
+			const row = merged.items.find((a) => a.enrollment_id === e.id);
 			nextMap[e.id] = row?.statut || 'present';
 			nextMotifs[e.id] = row?.motif ?? '';
 		}
 		map = nextMap;
 		motifs = nextMotifs;
-		enrollments = res.data;
-		locked = lock.locked;
-		lockReason = lock.reason ?? '';
 		loading = false;
 	}
 
@@ -76,17 +94,18 @@
 			return;
 		}
 		try {
-			if (!syncStore.online) {
-				await enqueue({
-					type: 'attendance',
-					payload: { session_id: sessionId, items, motif: motifCorrection || undefined }
-				});
-				await syncStore.refresh();
-				ui.toast('Enregistré hors-ligne', 'success');
-			} else {
-				await api.putSessionAttendances(sessionId, items, motifCorrection || undefined);
-				ui.toast('Présences enregistrées', 'success');
-			}
+			const { synced } = await persistThenSync(
+				'attendance',
+				{
+					session_id: sessionId,
+					items,
+					motif: motifCorrection || undefined
+				},
+				`/app/presences/${sessionId}`
+			);
+			await syncStore.refresh();
+			if (synced) ui.toast('Présences enregistrées', 'success');
+			else ui.toast('En attente de synchronisation', 'warning');
 		} catch (e) {
 			ui.toast(e instanceof Error ? e.message : 'Erreur', 'error');
 		}
@@ -113,6 +132,7 @@
 				{readOnly ? 'Présences de la séance' : 'Saisie des présences'}
 			</h1>
 			<p class="text-sm text-[var(--color-muted)]">{sessionLabel} · {formatDate(sessionDate)}</p>
+			<PendingSyncBadge label={pendingLabel} />
 		</div>
 		{#if !readOnly}
 			<div class="flex gap-2">

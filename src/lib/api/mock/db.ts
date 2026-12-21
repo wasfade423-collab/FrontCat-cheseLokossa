@@ -97,6 +97,8 @@ export interface DemoDb {
 	parentLinks: ParentLink[];
 	notificationPrefs: Record<number, NotificationPreferences>;
 	emailOutbox: EmailOutboxItem[];
+	/** client_id déjà appliqués par POST /sync (déduplication idempotente). */
+	syncProcessedClientIds: string[];
 	nextIds: {
 		user: number;
 		catechumene: number;
@@ -629,6 +631,7 @@ function buildSeed(): DemoDb {
 		parentLinks: [],
 		notificationPrefs: {},
 		emailOutbox: [],
+		syncProcessedClientIds: [],
 		nextIds: {
 			user: 30,
 			catechumene: catId,
@@ -684,6 +687,7 @@ export async function loadDb(): Promise<DemoDb> {
 				if (!stored.evaluationReads) stored.evaluationReads = {};
 				if (!stored.emailOutbox) stored.emailOutbox = [];
 				if (!stored.notificationPrefs) stored.notificationPrefs = {};
+				if (!stored.syncProcessedClientIds) stored.syncProcessedClientIds = [];
 				memory = stored;
 				return stored;
 			}

@@ -18,9 +18,12 @@ export async function initApi(token?: string | null): Promise<void> {
 
 export {
 	ApiClientError,
+	InvalidResponseError,
 	setTokenGetter,
 	setUnauthorizedHandler,
-	configureClient
+	configureClient,
+	setRequestTimeoutMs,
+	getRequestTimeoutMs
 } from './client';
 export { setMockToken, getMockToken } from './mock/mockApi';
 export { loadDb, resetDb, getDb } from './mock/db';

@@ -21,16 +21,26 @@ export function subscribeNetwork(fn: Listener) {
 	return () => listeners.delete(fn);
 }
 
+function healthUrl(): string {
+	const api = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '');
+	if (api) return `${api}/health`;
+	return '/api/v1/health';
+}
+
 export async function pingApi(): Promise<boolean> {
-	if (!navigator.onLine) return false;
+	const ctrl = new AbortController();
+	const timer = setTimeout(() => ctrl.abort(), 2500);
 	try {
-		const ctrl = new AbortController();
-		const t = setTimeout(() => ctrl.abort(), 2500);
-		await fetch('/', { method: 'HEAD', signal: ctrl.signal, cache: 'no-store' });
-		clearTimeout(t);
-		return true;
+		const res = await fetch(healthUrl(), {
+			method: 'GET',
+			signal: ctrl.signal,
+			cache: 'no-store'
+		});
+		return res.ok;
 	} catch {
-		return navigator.onLine;
+		return false;
+	} finally {
+		clearTimeout(timer);
 	}
 }
 

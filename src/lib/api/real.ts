@@ -78,14 +78,15 @@ export const realApi: Api = {
 			body: { identifiant, password }
 		}),
 
-	logout: () => apiRequest<void>('/auth/logout', { method: 'POST' }),
+	logout: () => apiRequest<void>('/auth/logout', { method: 'POST', allowEmpty: true }),
 
 	me: () => apiRequest<User>('/auth/me'),
 
 	changePassword: (currentPassword, newPassword) =>
 		apiRequest<void>('/auth/change-password', {
 			method: 'POST',
-			body: { current_password: currentPassword, new_password: newPassword }
+			body: { current_password: currentPassword, new_password: newPassword },
+			allowEmpty: true
 		}),
 
 	updateProfile: (data: UpdateProfileInput) =>
@@ -165,7 +166,8 @@ export const realApi: Api = {
 	setSiteResponsable: (siteId, userId) =>
 		apiRequest<void>(`/sites/${siteId}/responsable`, {
 			method: 'PUT',
-			body: { user_id: userId }
+			body: { user_id: userId },
+			allowEmpty: true
 		}),
 
 	createCatechumene: (data) =>
@@ -247,7 +249,7 @@ export const realApi: Api = {
 		}),
 
 	acknowledgeEvaluation: (evaluationId) =>
-		apiRequest<void>(`/evaluations/${evaluationId}/acknowledge`, { method: 'POST' }),
+		apiRequest<void>(`/evaluations/${evaluationId}/acknowledge`, { method: 'POST', allowEmpty: true }),
 
 	createEvaluation: (data: CreateEvaluationInput) =>
 		apiRequest<Evaluation>('/evaluations', { method: 'POST', body: data }),
@@ -256,7 +258,7 @@ export const realApi: Api = {
 		apiRequest<Evaluation>(`/evaluations/${id}`, { method: 'PUT', body: data }),
 
 	deleteEvaluation: (id) =>
-		apiRequest<void>(`/evaluations/${id}`, { method: 'DELETE' }),
+		apiRequest<void>(`/evaluations/${id}`, { method: 'DELETE', allowEmpty: true }),
 
 	getEvaluationGrades: (evaluationId, classId) =>
 		apiRequest<Grade[]>(`/evaluations/${evaluationId}/grades`, {
@@ -280,7 +282,7 @@ export const realApi: Api = {
 		}),
 
 	markNotificationRead: (id) =>
-		apiRequest<void>(`/notifications/${id}/read`, { method: 'POST' }),
+		apiRequest<void>(`/notifications/${id}/read`, { method: 'POST', allowEmpty: true }),
 
 	getNotificationPreferences: () =>
 		apiRequest<NotificationPreferences>('/notifications/preferences'),
@@ -292,7 +294,7 @@ export const realApi: Api = {
 		}),
 
 	subscribePush: (subscription: PushSubscriptionPayload) =>
-		apiRequest<void>('/push/subscribe', { method: 'POST', body: subscription }),
+		apiRequest<void>('/push/subscribe', { method: 'POST', body: subscription, allowEmpty: true }),
 
 	getResults: (params) =>
 		apiRequest<ResultRow[]>('/results', {
@@ -320,13 +322,13 @@ export const realApi: Api = {
 		}),
 
 	validateScope: (data: ValidationInput) =>
-		apiRequest<void>('/validations', { method: 'POST', body: data }),
+		apiRequest<void>('/validations', { method: 'POST', body: data, allowEmpty: true }),
 
 	getValidations: (yearId) =>
 		apiRequest<ValidationRecord[]>('/validations', { query: { year_id: yearId } }),
 
 	cancelValidation: (data: CancelValidationInput) =>
-		apiRequest<void>('/validations/cancel', { method: 'POST', body: data }),
+		apiRequest<void>('/validations/cancel', { method: 'POST', body: data, allowEmpty: true }),
 
 	getClassLock: (classId) =>
 		apiRequest<ClassLockInfo>(`/classes/${classId}/lock`),
@@ -334,23 +336,26 @@ export const realApi: Api = {
 	putCureDecisionsBatch: (enrollmentIds, data) =>
 		apiRequest<void>('/enrollments/cure-decisions', {
 			method: 'PUT',
-			body: { enrollment_ids: enrollmentIds, ...data }
+			body: { enrollment_ids: enrollmentIds, ...data },
+			allowEmpty: true
 		}),
 
 	putDeliberationsBatch: (enrollmentIds, data) =>
 		apiRequest<void>('/deliberations/batch', {
 			method: 'PUT',
-			body: { enrollment_ids: enrollmentIds, ...data }
+			body: { enrollment_ids: enrollmentIds, ...data },
+			allowEmpty: true
 		}),
 
 	confirmAutoDecisions: (enrollmentIds, date_reunion) =>
 		apiRequest<void>('/deliberations/confirm-auto', {
 			method: 'POST',
-			body: { enrollment_ids: enrollmentIds, date_reunion }
+			body: { enrollment_ids: enrollmentIds, date_reunion },
+			allowEmpty: true
 		}),
 
 	publishDecisions: (yearId) =>
-		apiRequest<void>(`/years/${yearId}/publish-decisions`, { method: 'POST' }),
+		apiRequest<void>(`/years/${yearId}/publish-decisions`, { method: 'POST', allowEmpty: true }),
 
 	getCureDashboard: () => apiRequest<CureDashboard>('/dashboards/cure'),
 
@@ -400,7 +405,8 @@ export const realApi: Api = {
 	sendReminder: (classId, sessionId?) =>
 		apiRequest<void>('/reminders', {
 			method: 'POST',
-			body: { class_id: classId, session_id: sessionId }
+			body: { class_id: classId, session_id: sessionId },
+			allowEmpty: true
 		}),
 
 	getMouvements: (params) =>
@@ -414,7 +420,7 @@ export const realApi: Api = {
 	updateMouvement: (id, data) =>
 		apiRequest<Mouvement>(`/mouvements/${id}`, { method: 'PUT', body: data }),
 
-	deleteMouvement: (id) => apiRequest<void>(`/mouvements/${id}`, { method: 'DELETE' }),
+	deleteMouvement: (id) => apiRequest<void>(`/mouvements/${id}`, { method: 'DELETE', allowEmpty: true }),
 
 	getMouvementMembres: (id) =>
 		apiRequest<MouvementMembreDetail[]>(`/mouvements/${id}/membres`),
@@ -426,7 +432,7 @@ export const realApi: Api = {
 		}),
 
 	removeMouvementMembre: (id, enrollment_id) =>
-		apiRequest<void>(`/mouvements/${id}/membres/${enrollment_id}`, { method: 'DELETE' }),
+		apiRequest<void>(`/mouvements/${id}/membres/${enrollment_id}`, { method: 'DELETE', allowEmpty: true }),
 
 	getRepetitions: (mouvementId) =>
 		apiRequest<Repetition[]>(`/mouvements/${mouvementId}/repetitions`),

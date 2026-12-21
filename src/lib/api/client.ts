@@ -12,11 +12,31 @@ export class ApiClientError extends Error {
 	}
 }
 
+/** Réponse HTTP vide ou non JSON alors qu'un corps JSON était attendu. */
+export class InvalidResponseError extends Error {
+	readonly status: number;
+
+	constructor(message: string, status = 0) {
+		super(message);
+		this.name = 'InvalidResponseError';
+		this.status = status;
+	}
+}
+
 type TokenGetter = () => string | null | undefined;
 type UnauthorizedHandler = () => void;
 
 let getToken: TokenGetter = () => null;
 let onUnauthorized: UnauthorizedHandler | null = null;
+let requestTimeoutMs = 12_000;
+
+export function setRequestTimeoutMs(ms: number): void {
+	requestTimeoutMs = ms;
+}
+
+export function getRequestTimeoutMs(): number {
+	return requestTimeoutMs;
+}
 
 export function setTokenGetter(fn: TokenGetter): void {
 	getToken = fn;
@@ -91,10 +111,21 @@ export type RequestOptions = {
 	query?: Record<string, string | number | boolean | undefined | null>;
 	headers?: Record<string, string>;
 	raw?: boolean;
+	/** Autorise un corps vide (endpoints sans contenu, hors 204 déjà accepté). */
+	allowEmpty?: boolean;
+	timeoutMs?: number;
 };
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-	const { method = 'GET', body, query, headers = {}, raw = false } = options;
+	const {
+		method = 'GET',
+		body,
+		query,
+		headers = {},
+		raw = false,
+		allowEmpty = false,
+		timeoutMs = requestTimeoutMs
+	} = options;
 	const token = getToken();
 
 	const reqHeaders: Record<string, string> = {
@@ -116,11 +147,24 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 		}
 	}
 
-	const res = await fetch(buildUrl(path, query), {
-		method,
-		headers: reqHeaders,
-		body: payload
-	});
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), timeoutMs);
+	let res: Response;
+	try {
+		res = await fetch(buildUrl(path, query), {
+			method,
+			headers: reqHeaders,
+			body: payload,
+			signal: controller.signal
+		});
+	} catch (err) {
+		if (err instanceof DOMException && err.name === 'AbortError') {
+			throw new ApiClientError(0, "Délai d'attente dépassé");
+		}
+		throw err;
+	} finally {
+		clearTimeout(timer);
+	}
 
 	if (!res.ok) {
 		throw await parseError(res);
@@ -134,12 +178,19 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 		return undefined as T;
 	}
 
-	const contentType = res.headers.get('Content-Type') ?? '';
-	if (contentType.includes('application/json')) {
-		return (await res.json()) as T;
+	const text = await res.text();
+	if (!text.trim()) {
+		if (allowEmpty) {
+			return undefined as T;
+		}
+		throw new InvalidResponseError('Réponse vide du serveur', res.status);
 	}
 
-	return undefined as T;
+	try {
+		return JSON.parse(text) as T;
+	} catch {
+		throw new InvalidResponseError('Réponse non JSON du serveur', res.status);
+	}
 }
 
 export async function apiRequestBlob(
