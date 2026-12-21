@@ -5,6 +5,7 @@
 	import BottomNav from './BottomNav.svelte';
 	import Topbar from './Topbar.svelte';
 	import OfflineBanner from './OfflineBanner.svelte';
+	import { pwa } from '#lib/stores/pwa.svelte';
 
 	let {
 		role,
@@ -32,9 +33,14 @@
 <div class="app-canvas min-h-dvh lg:flex">
 	<Sidebar {role} bind:open={menuOpen} {collapsed} />
 	<div class="relative z-10 flex min-h-dvh min-w-0 flex-1 flex-col">
-		<OfflineBanner />
-		<Topbar onmenu={toggleMenu} />
-		<main class="flex-1 pb-24 lg:pb-8">
+		<div
+			class="sticky top-0 z-40 bg-[var(--color-bg)]"
+			style="padding-top: env(safe-area-inset-top)"
+		>
+			<OfflineBanner />
+			<Topbar onmenu={toggleMenu} />
+		</div>
+		<main class="flex-1 {pwa.bannerVisible ? 'pb-40' : 'pb-24'} lg:pb-8">
 			{#if children}
 				{@render children()}
 			{/if}

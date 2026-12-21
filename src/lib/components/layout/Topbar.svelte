@@ -31,6 +31,7 @@
 		['/app/utilisateurs', 'Utilisateurs'],
 		['/app/audit', "Journal d'audit"],
 		['/app/profil', 'Mon profil'],
+		['/app/sync', 'Synchronisation'],
 		['/app/evenements', 'Événements'],
 		['/app/mouvements', 'Mouvements'],
 		['/app/mes-mouvements', 'Mes mouvements'],
@@ -55,7 +56,7 @@
 </script>
 
 <header
-	class="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[var(--color-border)]/80 bg-[var(--surface-glass)] px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8"
+	class="z-30 flex items-center justify-between gap-3 border-b border-[var(--color-border)]/80 bg-[var(--surface-glass)] px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8"
 >
 	<div class="flex min-w-0 items-center gap-3">
 		<button

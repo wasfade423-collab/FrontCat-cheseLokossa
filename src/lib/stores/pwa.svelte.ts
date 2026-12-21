@@ -180,6 +180,18 @@ class PwaStore {
 	private async registerServiceWorker() {
 		if (!('serviceWorker' in navigator)) return;
 
+		const hadController = !!navigator.serviceWorker.controller;
+		let reloading = false;
+		navigator.serviceWorker.addEventListener('controllerchange', () => {
+			if (!hadController || reloading) return;
+			reloading = true;
+			window.location.reload();
+		});
+		document.addEventListener('visibilitychange', () => {
+			if (document.visibilityState !== 'visible') return;
+			void navigator.serviceWorker.getRegistration().then((registration) => registration?.update());
+		});
+
 		try {
 			const { registerSW } = await import('virtual:pwa-register');
 			if (typeof registerSW === 'function') {
@@ -214,6 +226,7 @@ class PwaStore {
 				scope: '/',
 				updateViaCache: 'none'
 			});
+			void registration.update();
 			this.swRegistered = Boolean(registration);
 		} catch (error) {
 			console.error('SW registration error', error);

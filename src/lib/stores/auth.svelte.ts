@@ -13,6 +13,13 @@ async function persistUser(user: User | null): Promise<void> {
 	else await del(USER_KEY);
 }
 
+async function refreshQueueForUser(): Promise<void> {
+	const { bindQueueUser } = await import('#lib/offline/queue');
+	bindQueueUser(() => auth.user?.id ?? null);
+	const { syncStore } = await import('./sync.svelte');
+	await syncStore.refresh();
+}
+
 class AuthStore {
 	user = $state<User | null>(null);
 	token = $state<string | null>(null);
@@ -40,17 +47,13 @@ class AuthStore {
 				try {
 					this.user = await api.me();
 					await persistUser(this.user);
-					void import('#lib/offline/queue').then(({ bindQueueUser }) => {
-						bindQueueUser(() => auth.user?.id ?? null);
-					});
+					await refreshQueueForUser();
 				} catch (err) {
 					if (isUnauthorizedError(err)) {
 						await this.clearSession(false);
 					} else {
 						this.user = cachedUser;
-						void import('#lib/offline/queue').then(({ bindQueueUser }) => {
-							bindQueueUser(() => auth.user?.id ?? null);
-						});
+						await refreshQueueForUser();
 					}
 				}
 			}
@@ -59,7 +62,10 @@ class AuthStore {
 				await this.clearSession(false);
 			} else {
 				const cachedUser = (await get<User>(USER_KEY)) || null;
-				if (this.token && cachedUser) this.user = cachedUser;
+				if (this.token && cachedUser) {
+					this.user = cachedUser;
+					await refreshQueueForUser();
+				}
 			}
 		} finally {
 			this.loading = false;

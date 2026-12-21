@@ -44,6 +44,7 @@
 	<AppShell role={auth.user.role} title="Catéchèse">
 		{@render children()}
 	</AppShell>
+	{#if evalModal}
 	<Modal bind:open={evalModal} title="Nouvelle évaluation">
 		<ul class="mb-4 space-y-2">
 			{#each notifications.unread.filter((n) => n.type === 'evaluation') as n}
@@ -52,6 +53,7 @@
 		</ul>
 		<Button class="w-full" onclick={async () => { await notifications.markAllEvalRead(); evalModal = false; }}>J'ai pris connaissance</Button>
 	</Modal>
+	{:else if eventModal}
 	<Modal bind:open={eventModal} title="Nouvel événement">
 		<ul class="mb-4 space-y-2">
 			{#each notifications.unread.filter((n) => n.type === 'evenement') as n}
@@ -65,4 +67,5 @@
 			eventModal = false;
 		}}>J'ai pris connaissance</Button>
 	</Modal>
+	{/if}
 {/if}
