@@ -45,7 +45,30 @@ import type {
 	ValidationInput,
 	ValidationRecord,
 	Year,
-	YearSettings
+	YearSettings,
+	NotificationPreferences,
+	Mouvement,
+	MouvementMembreDetail,
+	CreateMouvementInput,
+	CreateMouvementResponse,
+	Repetition,
+	CreateRepetitionInput,
+	RepetitionPresence,
+	Evenement,
+	CreateEvenementInput,
+	EvenementPortee,
+	EvenementPresence,
+	ParentAccount,
+	CreateParentInput,
+	CreateParentResponse,
+	ParentLink,
+	ParentLien,
+	ParentDashboard,
+	ParentDashboardEnfant,
+	ParentEnfantPresences,
+	ParentCalendarItem,
+	CatechumeneActivites,
+	EmailOutboxItem
 } from './types';
 
 export const realApi: Api = {
@@ -81,10 +104,10 @@ export const realApi: Api = {
 
 	getYearSettings: (yearId) => apiRequest<YearSettings>(`/years/${yearId}/settings`),
 
-	updateYearSettings: (yearId, levels: LevelSettings[]) =>
+	updateYearSettings: (yearId, levels: LevelSettings[], poids_mouvements?: number) =>
 		apiRequest<YearSettings>(`/years/${yearId}/settings`, {
 			method: 'PUT',
-			body: { levels }
+			body: { levels, poids_mouvements }
 		}),
 
 	launchYear: (yearId) =>
@@ -251,10 +274,22 @@ export const realApi: Api = {
 			query: { enrollment_id: enrollmentId }
 		}),
 
-	getNotifications: () => apiRequest<AppNotification[]>('/notifications'),
+	getNotifications: (params) =>
+		apiRequest<AppNotification[]>('/notifications', {
+			query: { catechumene_id: params?.catechumene_id }
+		}),
 
 	markNotificationRead: (id) =>
 		apiRequest<void>(`/notifications/${id}/read`, { method: 'POST' }),
+
+	getNotificationPreferences: () =>
+		apiRequest<NotificationPreferences>('/notifications/preferences'),
+
+	updateNotificationPreferences: (prefs) =>
+		apiRequest<NotificationPreferences>('/notifications/preferences', {
+			method: 'PUT',
+			body: prefs
+		}),
 
 	subscribePush: (subscription: PushSubscriptionPayload) =>
 		apiRequest<void>('/push/subscribe', { method: 'POST', body: subscription }),
@@ -367,6 +402,128 @@ export const realApi: Api = {
 			method: 'POST',
 			body: { class_id: classId, session_id: sessionId }
 		}),
+
+	getMouvements: (params) =>
+		apiRequest<Mouvement[]>('/mouvements', { query: { site_id: params?.site_id } }),
+
+	getMouvement: (id) => apiRequest<Mouvement>(`/mouvements/${id}`),
+
+	createMouvement: (data: CreateMouvementInput) =>
+		apiRequest<CreateMouvementResponse>('/mouvements', { method: 'POST', body: data }),
+
+	updateMouvement: (id, data) =>
+		apiRequest<Mouvement>(`/mouvements/${id}`, { method: 'PUT', body: data }),
+
+	deleteMouvement: (id) => apiRequest<void>(`/mouvements/${id}`, { method: 'DELETE' }),
+
+	getMouvementMembres: (id) =>
+		apiRequest<MouvementMembreDetail[]>(`/mouvements/${id}/membres`),
+
+	addMouvementMembres: (id, enrollment_ids) =>
+		apiRequest<MouvementMembreDetail[]>(`/mouvements/${id}/membres`, {
+			method: 'POST',
+			body: { enrollment_ids }
+		}),
+
+	removeMouvementMembre: (id, enrollment_id) =>
+		apiRequest<void>(`/mouvements/${id}/membres/${enrollment_id}`, { method: 'DELETE' }),
+
+	getRepetitions: (mouvementId) =>
+		apiRequest<Repetition[]>(`/mouvements/${mouvementId}/repetitions`),
+
+	createRepetition: (mouvementId, data: CreateRepetitionInput) =>
+		apiRequest<Repetition>(`/mouvements/${mouvementId}/repetitions`, {
+			method: 'POST',
+			body: data
+		}),
+
+	getRepetitionPresences: (repetitionId) =>
+		apiRequest<RepetitionPresence[]>(`/repetitions/${repetitionId}/presences`),
+
+	putRepetitionPresences: (repetitionId, items, motif) =>
+		apiRequest<RepetitionPresence[]>(`/repetitions/${repetitionId}/presences`, {
+			method: 'PUT',
+			body: { items, motif }
+		}),
+
+	getMesMouvements: () => apiRequest<Mouvement[]>('/mes-mouvements'),
+
+	getEvenements: (params) =>
+		apiRequest<Evenement[]>('/evenements', {
+			query: {
+				year_id: params?.year_id,
+				site_id: params?.site_id,
+				level_id: params?.level_id
+			}
+		}),
+
+	getEvenement: (id) => apiRequest<Evenement>(`/evenements/${id}`),
+
+	createEvenement: (data: CreateEvenementInput) =>
+		apiRequest<Evenement>('/evenements', { method: 'POST', body: data }),
+
+	updateEvenement: (id, data) =>
+		apiRequest<Evenement>(`/evenements/${id}`, { method: 'PUT', body: data }),
+
+	annulerEvenement: (id, motif) =>
+		apiRequest<Evenement>(`/evenements/${id}/annuler`, {
+			method: 'POST',
+			body: { motif }
+		}),
+
+	previewEvenementPortee: (yearId, portee: EvenementPortee) =>
+		apiRequest<{ count: number }>('/evenements/preview', {
+			method: 'POST',
+			body: { year_id: yearId, portee }
+		}),
+
+	getEvenementPresences: (id, classId) =>
+		apiRequest<EvenementPresence[]>(`/evenements/${id}/presences`, {
+			query: { class_id: classId }
+		}),
+
+	putEvenementPresences: (id, classId, items, motif) =>
+		apiRequest<EvenementPresence[]>(`/evenements/${id}/presences`, {
+			method: 'PUT',
+			body: { class_id: classId, items, motif }
+		}),
+
+	exportEvenementPresences: (id) => apiRequestBlob(`/evenements/${id}/presences.csv`),
+
+	getEvenementConcernes: (id) => apiRequest<Enrollment[]>(`/evenements/${id}/concernes`),
+
+	getParents: (params) =>
+		apiRequest<ParentAccount[]>('/parents', {
+			query: { site_id: params?.site_id, q: params?.q }
+		}),
+
+	searchParents: (q) => apiRequest<User[]>('/parents/search', { query: { q } }),
+
+	createParent: (data: CreateParentInput) =>
+		apiRequest<CreateParentResponse>('/parents', { method: 'POST', body: data }),
+
+	linkParentEnfant: (parentId, data: { catechumene_id: number; lien: ParentLien }) =>
+		apiRequest<ParentLink>(`/parents/${parentId}/enfants`, { method: 'POST', body: data }),
+
+	getParentEnfants: () => apiRequest<ParentDashboardEnfant[]>('/parent/enfants'),
+
+	getParentDashboard: () => apiRequest<ParentDashboard>('/parent/dashboard'),
+
+	getParentEnfantPresences: (catechumeneId) =>
+		apiRequest<ParentEnfantPresences>(`/parent/enfants/${catechumeneId}/presences`),
+
+	getParentEnfantNotes: (catechumeneId) =>
+		apiRequest(`/parent/enfants/${catechumeneId}/notes`),
+
+	getParentEnfantResultats: (catechumeneId) =>
+		apiRequest(`/parent/enfants/${catechumeneId}/resultats`),
+
+	getParentCalendrier: () => apiRequest<ParentCalendarItem[]>('/parent/calendrier'),
+
+	getCatechumeneActivites: (catechumeneId) =>
+		apiRequest<CatechumeneActivites>(`/catechumens/${catechumeneId}/activites`),
+
+	getEmailOutbox: () => apiRequest<EmailOutboxItem[]>('/debug/emails'),
 
 	resetDemoData: async () => {
 		throw new Error("resetDemoData n'est disponible qu'en mode mock");

@@ -35,7 +35,9 @@ export const fr = {
 		responsable_local: 'Responsable local',
 		cure: 'Curé',
 		directeur: 'Directeur / Comité',
-		admin: 'Administrateur'
+		admin: 'Administrateur',
+		parent: 'Parent / tuteur',
+		responsable_mouvement: 'Responsable de mouvement'
 	},
 	decisions: {
 		admis: 'Admis',
@@ -100,7 +102,15 @@ export const fr = {
 		documents: 'Documents',
 		utilisateurs: 'Utilisateurs',
 		audit: 'Journal d’audit',
-		logout: 'Déconnexion'
+		logout: 'Déconnexion',
+		evenements: 'Événements',
+		mouvements: 'Mouvements',
+		mesMouvements: 'Mes mouvements',
+		parents: 'Parents',
+		enfants: 'Mes enfants',
+		calendrier: 'Calendrier',
+		notifications: 'Notifications',
+		mesEvenements: 'Mes événements'
 	},
 	notifications: {
 		title: 'Notifications',

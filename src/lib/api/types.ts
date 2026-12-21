@@ -6,7 +6,9 @@ export type Role =
 	| 'responsable_local'
 	| 'cure'
 	| 'directeur'
-	| 'admin';
+	| 'admin'
+	| 'parent'
+	| 'responsable_mouvement';
 
 export type Decision = 'admis' | 'refuse';
 export type PresenceStatus = 'present' | 'absent' | 'absent_justifie';
@@ -25,6 +27,9 @@ export interface User {
 	must_change_password?: boolean;
 	avatar_url?: string | null;
 	actif?: boolean;
+	/** Identifiants des mouvements dont l'utilisateur est responsable. */
+	mouvements_geres?: number[];
+	telephone?: string;
 }
 
 export interface Site {
@@ -92,6 +97,8 @@ export interface Enrollment {
 	statut: 'previsionnelle' | 'active' | 'archivee';
 	seuil_moyenne: number;
 	seuil_presence: number;
+	/** Copié depuis les paramètres de l'année au lancement (0–100). */
+	poids_mouvements: number;
 }
 
 export interface Session {
@@ -145,24 +152,65 @@ export interface ResultRow {
 	motif_cure?: string | null;
 	date_reunion?: string | null;
 	valide: boolean;
+	taux_presence_catechese: number;
+	taux_mouvements: number | null;
+	poids_mouvements: number;
+	/** null = non concerné par une retraite de l'année */
+	retraite_ok: boolean | null;
+	motif_auto?: string | null;
 }
+
+export type NotifType =
+	| 'evaluation'
+	| 'systeme'
+	| 'evenement'
+	| 'absence'
+	| 'decision'
+	| 'bulletin'
+	| 'repetition';
 
 export interface AppNotification {
 	id: number;
 	titre: string;
 	message: string;
-	type: 'evaluation' | 'systeme';
+	type: NotifType;
 	date: string;
 	lu: boolean;
 	evaluation_id?: number;
+	evenement_id?: number;
+	/** Enfant concerné, pour les notifications parent. */
+	catechumene_id?: number;
+}
+
+export interface NotificationPreferences {
+	evenement: boolean;
+	absence: boolean;
+	evaluation: boolean;
+	decision: boolean;
+	bulletin: boolean;
+	repetition: boolean;
+}
+
+export interface EmailOutboxItem {
+	id: number;
+	to: string;
+	subject: string;
+	body: string;
+	created_at: string;
 }
 
 export interface ClosureIssue {
-	code: 'notes_manquantes' | 'presences_manquantes' | 'decision_manquante' | 'classe_non_validee';
+	code:
+		| 'notes_manquantes'
+		| 'presences_manquantes'
+		| 'decision_manquante'
+		| 'classe_non_validee'
+		| 'evenement_presence_manquante';
 	message: string;
 	class_id?: number;
 	evaluation_id?: number;
 	session_id?: number;
+	evenement_id?: number;
 	link: string;
 }
 
@@ -276,10 +324,28 @@ export interface GradeSyncPayload {
 	items: Grade[];
 }
 
+export interface RepetitionPresenceSyncPayload {
+	repetition_id: number;
+	items: RepetitionPresence[];
+	motif?: string;
+}
+
+export interface EvenementPresenceSyncPayload {
+	evenement_id: number;
+	class_id: number;
+	items: EvenementPresence[];
+	motif?: string;
+}
+
 export interface SyncItem {
 	client_id: string;
-	type: 'attendance' | 'grade';
-	payload: AttendanceSyncPayload | GradeSyncPayload | Record<string, unknown>;
+	type: 'attendance' | 'grade' | 'repetition_presence' | 'evenement_presence';
+	payload:
+		| AttendanceSyncPayload
+		| GradeSyncPayload
+		| RepetitionPresenceSyncPayload
+		| EvenementPresenceSyncPayload
+		| Record<string, unknown>;
 	created_at: string;
 }
 
@@ -321,6 +387,8 @@ export interface AuditLog {
 export interface YearSettings {
 	year_id: number;
 	levels: LevelSettings[];
+	/** 0–100, défaut 10, figé au lancement. */
+	poids_mouvements: number;
 	fige_le?: string | null;
 	repris_de?: string | null;
 }
@@ -446,6 +514,200 @@ export interface PushSubscriptionPayload {
 	};
 }
 
+export interface Mouvement {
+	id: number;
+	site_id: number;
+	nom: string;
+	description?: string;
+	responsable_id: number;
+	actif: boolean;
+	effectif: number;
+}
+
+export interface MouvementMembre {
+	mouvement_id: number;
+	enrollment_id: number;
+	date_adhesion: string;
+}
+
+export interface Repetition {
+	id: number;
+	mouvement_id: number;
+	date: string;
+	heure?: string;
+	lieu?: string;
+	intitule?: string;
+	presences_saisies: boolean;
+}
+
+export interface RepetitionPresence {
+	repetition_id: number;
+	enrollment_id: number;
+	statut: PresenceStatus;
+	motif?: string | null;
+}
+
+/** Pas de catalogue de types : « retraite » est le seul cas spécial, le reste est libre. */
+export interface EvenementPortee {
+	paroisse: boolean;
+	site_ids: number[];
+	level_ids: number[];
+}
+
+export interface Evenement {
+	id: number;
+	year_id: number;
+	est_retraite: boolean;
+	titre: string;
+	description?: string;
+	debut: string;
+	fin?: string;
+	lieu?: string;
+	portee: EvenementPortee;
+	suivi_presence: boolean;
+	/** obligatoire = est_retraite */
+	obligatoire: boolean;
+	cree_par: number;
+	annule: boolean;
+	motif_annulation?: string | null;
+	nb_concernes?: number;
+	nb_presents?: number;
+}
+
+export interface EvenementPresence {
+	evenement_id: number;
+	enrollment_id: number;
+	statut: PresenceStatus;
+	motif?: string | null;
+}
+
+export type ParentLien = 'pere' | 'mere' | 'tuteur' | 'autre';
+
+export interface ParentLink {
+	parent_id: number;
+	catechumene_id: number;
+	lien: ParentLien;
+}
+
+export interface ParentAccount extends User {
+	enfants: { catechumene_id: number; nom: string; prenoms: string; lien: ParentLien }[];
+}
+
+export interface ParentDashboardEnfant {
+	catechumene: Catechumene;
+	enrollment: Enrollment;
+	taux_presence: number;
+	moyenne: number | null;
+	prochains: (Evaluation | Evenement | Repetition)[];
+	alertes: string[];
+	classe_nom?: string;
+	catechiste_nom?: string;
+}
+
+export interface ParentDashboard {
+	enfants: ParentDashboardEnfant[];
+}
+
+export interface CreateMouvementInput {
+	site_id: number;
+	nom: string;
+	description?: string;
+	responsable_id?: number;
+	nouveau_responsable?: {
+		nom: string;
+		prenoms: string;
+		identifiant?: string;
+		email?: string;
+	};
+}
+
+export interface CreateMouvementResponse {
+	mouvement: Mouvement;
+	responsable: User;
+	mot_de_passe_temporaire?: string;
+}
+
+export interface CreateRepetitionInput {
+	date: string;
+	heure?: string;
+	lieu?: string;
+	intitule?: string;
+}
+
+export interface CreateEvenementInput {
+	est_retraite: boolean;
+	titre: string;
+	description?: string;
+	debut: string;
+	fin?: string;
+	lieu?: string;
+	portee: EvenementPortee;
+	suivi_presence: boolean;
+}
+
+export interface CreateParentInput {
+	nom: string;
+	prenoms: string;
+	email: string;
+	telephone?: string;
+	catechumene_ids: number[];
+	lien: ParentLien;
+}
+
+export interface CreateParentResponse {
+	parent: User;
+	mot_de_passe_temporaire: string;
+}
+
+export interface ParentEnfantPresences {
+	seances: AttendanceWithSession[];
+	mouvements: {
+		mouvement: Mouvement;
+		taux: number | null;
+		items: {
+			repetition: Repetition;
+			statut: PresenceStatus | null;
+			motif?: string | null;
+		}[];
+	}[];
+	evenements: {
+		evenement: Evenement;
+		statut: PresenceStatus | null;
+		motif?: string | null;
+	}[];
+}
+
+export interface CatechumeneActivites {
+	mouvements: { mouvement: Mouvement; taux: number | null }[];
+	evenements: {
+		evenement: Evenement;
+		statut: PresenceStatus | null;
+		motif?: string | null;
+	}[];
+	taux_presence_catechese: number;
+	taux_mouvements: number | null;
+	poids_mouvements: number;
+	taux_presence: number;
+	retraite_ok: boolean | null;
+}
+
+export interface ParentCalendarItem {
+	id: string;
+	kind: 'evaluation' | 'evenement' | 'repetition';
+	date: string;
+	titre: string;
+	catechumene_id: number;
+	catechumene_nom: string;
+	couleur: string;
+}
+
+export interface MouvementMembreDetail extends MouvementMembre {
+	catechumene: Pick<Catechumene, 'id' | 'nom' | 'prenoms' | 'identifiant' | 'photo_url'>;
+	taux_presence: number | null;
+	level_id: number;
+	class_id: number;
+}
+
 export interface Api {
 	login(identifiant: string, password: string): Promise<LoginResponse>;
 	logout(): Promise<void>;
@@ -460,7 +722,11 @@ export interface Api {
 	createYear(data: CreateYearInput): Promise<Year>;
 
 	getYearSettings(yearId: number): Promise<YearSettings>;
-	updateYearSettings(yearId: number, levels: LevelSettings[]): Promise<YearSettings>;
+	updateYearSettings(
+		yearId: number,
+		levels: LevelSettings[],
+		poids_mouvements?: number
+	): Promise<YearSettings>;
 	launchYear(yearId: number): Promise<Year>;
 	openDeliberation(yearId: number): Promise<Year>;
 	closureCheck(yearId: number): Promise<ClosureIssue[]>;
@@ -532,8 +798,12 @@ export interface Api {
 	): Promise<Grade[]>;
 	getGrades(enrollmentId: number): Promise<GradeWithEvaluation[]>;
 
-	getNotifications(): Promise<AppNotification[]>;
+	getNotifications(params?: { catechumene_id?: number }): Promise<AppNotification[]>;
 	markNotificationRead(id: number): Promise<void>;
+	getNotificationPreferences(): Promise<NotificationPreferences>;
+	updateNotificationPreferences(
+		prefs: Partial<NotificationPreferences>
+	): Promise<NotificationPreferences>;
 	subscribePush(subscription: PushSubscriptionPayload): Promise<void>;
 
 	getResults(params?: {
@@ -593,6 +863,67 @@ export interface Api {
 	}): Promise<PaginatedResponse<AuditLog>>;
 
 	sendReminder(classId: number, sessionId?: number): Promise<void>;
+
+	getMouvements(params?: { site_id?: number }): Promise<Mouvement[]>;
+	getMouvement(id: number): Promise<Mouvement>;
+	createMouvement(data: CreateMouvementInput): Promise<CreateMouvementResponse>;
+	updateMouvement(
+		id: number,
+		data: Partial<Pick<Mouvement, 'nom' | 'description' | 'responsable_id' | 'actif'>>
+	): Promise<Mouvement>;
+	deleteMouvement(id: number): Promise<void>;
+	getMouvementMembres(id: number): Promise<MouvementMembreDetail[]>;
+	addMouvementMembres(id: number, enrollment_ids: number[]): Promise<MouvementMembreDetail[]>;
+	removeMouvementMembre(id: number, enrollment_id: number): Promise<void>;
+	getRepetitions(mouvementId: number): Promise<Repetition[]>;
+	createRepetition(mouvementId: number, data: CreateRepetitionInput): Promise<Repetition>;
+	getRepetitionPresences(repetitionId: number): Promise<RepetitionPresence[]>;
+	putRepetitionPresences(
+		repetitionId: number,
+		items: RepetitionPresence[],
+		motif?: string
+	): Promise<RepetitionPresence[]>;
+	getMesMouvements(): Promise<Mouvement[]>;
+
+	getEvenements(params?: {
+		year_id?: number;
+		site_id?: number;
+		level_id?: number;
+	}): Promise<Evenement[]>;
+	getEvenement(id: number): Promise<Evenement>;
+	createEvenement(data: CreateEvenementInput): Promise<Evenement>;
+	updateEvenement(id: number, data: Partial<CreateEvenementInput>): Promise<Evenement>;
+	annulerEvenement(id: number, motif: string): Promise<Evenement>;
+	previewEvenementPortee(
+		yearId: number,
+		portee: EvenementPortee
+	): Promise<{ count: number }>;
+	getEvenementPresences(id: number, classId?: number): Promise<EvenementPresence[]>;
+	putEvenementPresences(
+		id: number,
+		classId: number,
+		items: EvenementPresence[],
+		motif?: string
+	): Promise<EvenementPresence[]>;
+	exportEvenementPresences(id: number): Promise<Blob>;
+	getEvenementConcernes(id: number): Promise<Enrollment[]>;
+
+	getParents(params?: { site_id?: number; q?: string }): Promise<ParentAccount[]>;
+	searchParents(q: string): Promise<User[]>;
+	createParent(data: CreateParentInput): Promise<CreateParentResponse>;
+	linkParentEnfant(
+		parentId: number,
+		data: { catechumene_id: number; lien: ParentLien }
+	): Promise<ParentLink>;
+	getParentEnfants(): Promise<ParentDashboardEnfant[]>;
+	getParentDashboard(): Promise<ParentDashboard>;
+	getParentEnfantPresences(catechumeneId: number): Promise<ParentEnfantPresences>;
+	getParentEnfantNotes(catechumeneId: number): Promise<GradeWithEvaluation[]>;
+	getParentEnfantResultats(catechumeneId: number): Promise<ResultRow[]>;
+	getParentCalendrier(): Promise<ParentCalendarItem[]>;
+	getCatechumeneActivites(catechumeneId: number): Promise<CatechumeneActivites>;
+
+	getEmailOutbox(): Promise<EmailOutboxItem[]>;
 
 	resetDemoData(): Promise<void>;
 }

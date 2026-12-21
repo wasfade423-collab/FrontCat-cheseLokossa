@@ -31,7 +31,7 @@
 			.map(([value, label]) => ({ value, label }))
 	);
 
-	const needsSite = $derived(role === 'responsable_local' || role === 'catechiste' || role === 'catechumene');
+	const needsSite = $derived(role === 'responsable_local' || role === 'catechiste' || role === 'catechumene' || role === 'responsable_mouvement');
 	const needsClass = $derived(role === 'catechiste' || role === 'catechumene');
 	const classOptions = $derived(
 		classes
@@ -45,7 +45,9 @@
 		catechumene: 'Catéchumène créé avec succès',
 		directeur: 'Directeur / Comité créé avec succès',
 		cure: 'Curé créé avec succès',
-		admin: 'Administrateur créé avec succès'
+		admin: 'Administrateur créé avec succès',
+		parent: 'Parent créé avec succès',
+		responsable_mouvement: 'Responsable de mouvement créé avec succès'
 	};
 
 	async function load() {

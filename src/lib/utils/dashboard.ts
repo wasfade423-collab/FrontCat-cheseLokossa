@@ -1,6 +1,7 @@
 import type { Role } from '#lib/api/types';
 
 export function homePathForRole(role: Role): string {
+	if (role === 'responsable_mouvement') return '/app/mes-mouvements';
 	return '/app/dashboard';
 }
 
@@ -18,6 +19,10 @@ export function greetTitle(role: Role, prenoms: string, nom: string): string {
 			return `Bonjour, ${prenoms}`;
 		case 'admin':
 			return `Bonjour, ${prenoms} ${nom}`;
+		case 'parent':
+			return `Bonjour, ${prenoms}`;
+		case 'responsable_mouvement':
+			return `Bonjour, ${prenoms}`;
 		default:
 			return `Bonjour, ${prenoms}`;
 	}

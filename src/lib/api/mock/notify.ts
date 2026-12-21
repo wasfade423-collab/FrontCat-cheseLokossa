@@ -1,0 +1,199 @@
+import type {
+	AppNotification,
+	Evenement,
+	NotificationPreferences,
+	NotifType,
+	User
+} from '../types';
+import type { DemoDb, StoredEnrollment } from './db';
+import { getStoredEnrollments } from './db';
+import { concernedEnrollments } from './presence';
+
+export const DEFAULT_PREFS: NotificationPreferences = {
+	evenement: true,
+	absence: true,
+	evaluation: true,
+	decision: true,
+	bulletin: true,
+	repetition: true
+};
+
+export function prefsFor(db: DemoDb, userId: number): NotificationPreferences {
+	return { ...DEFAULT_PREFS, ...(db.notificationPrefs[userId] ?? {}) };
+}
+
+export function pushNotification(
+	db: DemoDb,
+	userId: number,
+	 partial: Omit<AppNotification, 'id' | 'lu' | 'date'> & { date?: string }
+): void {
+	const user = db.users.find((u) => u.id === userId);
+	if (user?.role === 'parent') {
+		const prefs = prefsFor(db, userId);
+		const key = partial.type as keyof NotificationPreferences;
+		if (key in prefs && prefs[key] === false) return;
+	}
+	const list = db.notifications[userId] ?? (db.notifications[userId] = []);
+	list.unshift({
+		id: db.nextIds.notification++,
+		lu: false,
+		date: partial.date ?? new Date().toISOString().slice(0, 10),
+		titre: partial.titre,
+		message: partial.message,
+		type: partial.type,
+		evaluation_id: partial.evaluation_id,
+		evenement_id: partial.evenement_id,
+		catechumene_id: partial.catechumene_id
+	});
+}
+
+export function sendSimulatedEmail(
+	db: DemoDb,
+	to: string | undefined,
+	subject: string,
+	body: string
+): void {
+	if (!to) return;
+	db.emailOutbox.unshift({
+		id: db.nextIds.email++,
+		to,
+		subject,
+		body,
+		created_at: new Date().toISOString()
+	});
+}
+
+export function catechumeneUser(db: DemoDb, catechumeneId: number): User | undefined {
+	const cat = db.catechumenes.find((c) => c.id === catechumeneId);
+	if (!cat) return undefined;
+	return db.users.find((u) => u.identifiant === cat.identifiant);
+}
+
+export function parentsOf(db: DemoDb, catechumeneId: number): User[] {
+	const ids = db.parentLinks.filter((l) => l.catechumene_id === catechumeneId).map((l) => l.parent_id);
+	return db.users.filter((u) => ids.includes(u.id));
+}
+
+export function catechisteOfEnrollment(db: DemoDb, e: StoredEnrollment): User | undefined {
+	const cls = db.classes.find((c) => c.id === e.class_id);
+	if (!cls?.catechiste_id) return undefined;
+	return db.users.find((u) => u.id === cls.catechiste_id);
+}
+
+export function notifyConcernedOfEvent(
+	db: DemoDb,
+	ev: Evenement,
+	kind: 'cree' | 'modifie' | 'annule',
+	extra?: string
+): void {
+	const concerned = concernedEnrollments(db, ev);
+	const seenUsers = new Set<number>();
+	const titre =
+		kind === 'cree'
+			? ev.est_retraite
+				? 'Retraite programmée'
+				: 'Nouvel événement'
+			: kind === 'modifie'
+				? 'Événement modifié'
+				: 'Événement annulé';
+	const prefix = ev.est_retraite ? 'Retraite' : 'Événement';
+	for (const e of concerned) {
+		const cat = db.catechumenes.find((c) => c.id === e.catechumene_id);
+		const nom = cat ? `${cat.prenoms} ${cat.nom}` : 'votre enfant';
+		const messageBase =
+			kind === 'annule'
+				? `${prefix} « ${ev.titre} » annulé${extra ? ` : ${extra}` : ''}.`
+				: `${prefix} « ${ev.titre} » le ${ev.debut.slice(0, 10)}${ev.lieu ? ` à ${ev.lieu}` : ''}.`;
+
+		const catUser = catechumeneUser(db, e.catechumene_id);
+		if (catUser && !seenUsers.has(catUser.id)) {
+			seenUsers.add(catUser.id);
+			pushNotification(db, catUser.id, {
+				titre,
+				message: messageBase,
+				type: 'evenement',
+				evenement_id: ev.id
+			});
+			sendSimulatedEmail(db, catUser.email, titre, messageBase);
+		}
+
+		const catechiste = catechisteOfEnrollment(db, e);
+		if (catechiste && !seenUsers.has(catechiste.id)) {
+			seenUsers.add(catechiste.id);
+			pushNotification(db, catechiste.id, {
+				titre,
+				message: `${messageBase} Merci de saisir la présence de votre classe.`,
+				type: 'evenement',
+				evenement_id: ev.id
+			});
+			sendSimulatedEmail(db, catechiste.email, titre, messageBase);
+		}
+
+		for (const parent of parentsOf(db, e.catechumene_id)) {
+			pushNotification(db, parent.id, {
+				titre,
+				message: `${nom} : ${messageBase}`,
+				type: 'evenement',
+				evenement_id: ev.id,
+				catechumene_id: e.catechumene_id
+			});
+			sendSimulatedEmail(db, parent.email, titre, `${nom} : ${messageBase}`);
+		}
+	}
+}
+
+export function notifyAbsence(
+	db: DemoDb,
+	enrollmentId: number,
+	contexte: string,
+	retraite = false
+): void {
+	const e = getStoredEnrollments(db).find((x) => x.id === enrollmentId);
+	if (!e) return;
+	const cat = db.catechumenes.find((c) => c.id === e.catechumene_id);
+	const nom = cat ? `${cat.prenoms} ${cat.nom}` : 'Catéchumène';
+	const titre = retraite ? 'Absence à la retraite' : 'Absence signalée';
+	const message = retraite
+		? `${nom} est absent(e) à la retraite. Présence obligatoire pour l'admission.`
+		: `${nom} a été noté(e) absent(e) : ${contexte}.`;
+	for (const parent of parentsOf(db, e.catechumene_id)) {
+		pushNotification(db, parent.id, {
+			titre,
+			message,
+			type: 'absence',
+			catechumene_id: e.catechumene_id
+		});
+		sendSimulatedEmail(db, parent.email, titre, message);
+	}
+	if (retraite) {
+		const catechiste = catechisteOfEnrollment(db, e);
+		if (catechiste) {
+			pushNotification(db, catechiste.id, {
+				titre,
+				message,
+				type: 'absence',
+				catechumene_id: e.catechumene_id
+			});
+		}
+	}
+}
+
+export function notifyParentsOfType(
+	db: DemoDb,
+	catechumeneId: number,
+	type: NotifType,
+	titre: string,
+	message: string,
+	extra?: Partial<AppNotification>
+): void {
+	for (const parent of parentsOf(db, catechumeneId)) {
+		pushNotification(db, parent.id, {
+			titre,
+			message,
+			type,
+			catechumene_id: catechumeneId,
+			...extra
+		});
+		sendSimulatedEmail(db, parent.email, titre, message);
+	}
+}

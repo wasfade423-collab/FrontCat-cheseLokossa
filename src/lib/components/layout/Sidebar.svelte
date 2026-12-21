@@ -30,7 +30,11 @@
 		UserRound,
 		LogOut,
 		Church,
-		X
+		X,
+		CalendarDays,
+		Music,
+		HeartHandshake,
+		Bell
 	} from '@lucide/svelte';
 	import ThemeToggle from '#lib/components/ui/ThemeToggle.svelte';
 	import { portal, portalWhen } from '#lib/actions/portal';
@@ -56,7 +60,15 @@
 				{ href: '/app/mes-presences', label: fr.nav.mesPresences, icon: ListChecks },
 				{ href: '/app/mes-notes', label: fr.nav.mesNotes, icon: Award },
 				{ href: '/app/historique', label: fr.nav.historique, icon: History },
-				{ href: '/app/documents', label: fr.nav.documents, icon: FileText }
+				{ href: '/app/documents', label: fr.nav.documents, icon: FileText },
+				{ href: '/app/evenements', label: fr.nav.evenements, icon: CalendarDays },
+				{ href: '/app/mes-evenements', label: fr.nav.mesEvenements, icon: CalendarDays },
+				{ href: '/app/mouvements', label: fr.nav.mouvements, icon: Music },
+				{ href: '/app/mes-mouvements', label: fr.nav.mesMouvements, icon: Music },
+				{ href: '/app/parents', label: fr.nav.parents, icon: HeartHandshake },
+				{ href: '/app/enfants', label: fr.nav.enfants, icon: Users },
+				{ href: '/app/calendrier', label: fr.nav.calendrier, icon: CalendarDays },
+				{ href: '/app/notifications', label: fr.nav.notifications, icon: Bell }
 			]
 		},
 		{
@@ -87,7 +99,7 @@
 
 	const visible = $derived(
 		sections
-			.map((s) => ({ ...s, items: s.items.filter((i) => can(role, i.href)) }))
+			.map((s) => ({ ...s, items: s.items.filter((i) => can(role, i.href, auth.user)) }))
 			.filter((s) => s.items.length > 0)
 	);
 
@@ -97,7 +109,9 @@
 		responsable_local: 'Responsable local',
 		cure: 'Curé de la paroisse',
 		directeur: 'Directeur de la catéchèse',
-		admin: 'Administrateur'
+		admin: 'Administrateur',
+		parent: 'Parent / tuteur',
+		responsable_mouvement: 'Responsable de mouvement'
 	};
 
 	const mini = $derived(collapsed && !open);

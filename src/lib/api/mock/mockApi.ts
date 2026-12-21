@@ -43,7 +43,8 @@ import type {
 	ValidationInput,
 	ValidationRecord,
 	Year,
-	YearSettings
+	YearSettings,
+	NotificationPreferences
 } from '../types';
 import {
 	getDb,
@@ -55,6 +56,16 @@ import {
 	type DemoDb,
 	type StoredEnrollment
 } from './db';
+import {
+	catecheseRate,
+	decisionAuto as decisionAutoCalc,
+	globalPresenceRate,
+	mouvementsRate,
+	poidsForEnrollment,
+	retraiteStatus
+} from './presence';
+import { notifyAbsence, notifyParentsOfType, prefsFor } from './notify';
+import { createPhase2Api, mouvementsGeres } from './phase2';
 
 let currentToken: string | null = null;
 
@@ -116,20 +127,11 @@ function presenceRate(
 	coefSeance: number,
 	coefMesse: number
 ): number {
-	let weightedPresent = 0;
-	let weightedTotal = 0;
-	for (const session of db.sessions) {
-		const items = db.attendances[session.id] ?? [];
-		const att = items.find((a) => a.enrollment_id === enrollmentId);
-		if (!att) continue;
-		const coef = session.type === 'messe' ? coefMesse : coefSeance;
-		weightedTotal += coef;
-		if (att.statut === 'present' || att.statut === 'absent_justifie') {
-			weightedPresent += coef;
-		}
-	}
-	if (weightedTotal === 0) return 100;
-	return Math.round((weightedPresent / weightedTotal) * 1000) / 10;
+	return catecheseRate(db, enrollmentId, coefSeance, coefMesse);
+}
+
+function publicUser(db: DemoDb, user: User): User {
+	return { ...user, mouvements_geres: mouvementsGeres(db, user.id) };
 }
 
 function moyenneFor(
@@ -162,10 +164,10 @@ function decisionAuto(
 	moyenne: number | null,
 	taux: number,
 	seuilMoyenne: number,
-	seuilPresence: number
+	seuilPresence: number,
+	retraiteOk: boolean | null = null
 ): Decision {
-	if (moyenne === null) return 'refuse';
-	return moyenne >= seuilMoyenne && taux >= seuilPresence ? 'admis' : 'refuse';
+	return decisionAutoCalc(moyenne, taux, seuilMoyenne, seuilPresence, retraiteOk).decision;
 }
 
 function decisionFinale(
@@ -241,8 +243,14 @@ function buildResultRow(db: DemoDb, e: StoredEnrollment): ResultRow {
 	const seuilMoyenne = e.seuil_moyenne;
 	const seuilPresence = e.seuil_presence;
 	const moyenne = moyenneFor(db, e.id, e.year_id);
-	const taux = presenceRate(db, e.id, coefSeance, coefMesse);
-	const auto = decisionAuto(moyenne, taux, seuilMoyenne, seuilPresence);
+	const tauxCatechese = presenceRate(db, e.id, coefSeance, coefMesse);
+	const tauxMvt = mouvementsRate(db, e.id);
+	const poids = poidsForEnrollment(db, e);
+	const global = globalPresenceRate(tauxCatechese, tauxMvt, poids);
+	const taux = global.taux;
+	const retraiteOk = retraiteStatus(db, e);
+	const autoCalc = decisionAutoCalc(moyenne, taux, seuilMoyenne, seuilPresence, retraiteOk);
+	const auto = autoCalc.decision;
 	const delib = db.deliberations[e.id];
 	const comite = delib?.decision_comite ?? null;
 	const cure = delib?.decision_cure ?? null;
@@ -275,7 +283,12 @@ function buildResultRow(db: DemoDb, e: StoredEnrollment): ResultRow {
 		motif_comite: delib?.motif_comite ?? null,
 		motif_cure: delib?.motif_cure ?? null,
 		date_reunion: delib?.date_reunion ?? null,
-		valide
+		valide,
+		taux_presence_catechese: tauxCatechese,
+		taux_mouvements: tauxMvt,
+		poids_mouvements: global.poids_applique,
+		retraite_ok: retraiteOk,
+		motif_auto: autoCalc.motif_auto
 	};
 }
 
@@ -359,7 +372,7 @@ export const mockApi: Api = {
 		await saveDb();
 		audit(db, user, 'auth.login');
 		await saveDb();
-		return { token, user: { ...user } };
+		return { token, user: publicUser(db, user) };
 	},
 
 	async logout(): Promise<void> {
@@ -378,7 +391,7 @@ export const mockApi: Api = {
 	async me(): Promise<User> {
 		await delay();
 		const db = await ready();
-		return { ...requireUser(db) };
+		return publicUser(db, requireUser(db));
 	},
 
 	async changePassword(currentPassword, newPassword): Promise<void> {
@@ -482,7 +495,10 @@ export const mockApi: Api = {
 			}));
 		db.yearSettingsMeta[year.id] = {
 			fige_le: null,
-			repris_de: prev?.libelle ?? null
+			repris_de: prev?.libelle ?? null,
+			poids_mouvements: prev
+				? (db.yearSettingsMeta[prev.id]?.poids_mouvements ?? 10)
+				: 10
 		};
 		audit(db, user, 'year.create', year.libelle);
 		await saveDb();
@@ -499,12 +515,13 @@ export const mockApi: Api = {
 		return {
 			year_id: yearId,
 			levels: levels.map((l) => ({ ...l, evaluations_coefs: l.evaluations_coefs ? { ...l.evaluations_coefs } : undefined })),
+			poids_mouvements: meta.poids_mouvements ?? 10,
 			fige_le: meta.fige_le ?? null,
 			repris_de: meta.repris_de ?? null
 		};
 	},
 
-	async updateYearSettings(yearId, levels): Promise<YearSettings> {
+	async updateYearSettings(yearId, levels, poids_mouvements?): Promise<YearSettings> {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
@@ -519,6 +536,13 @@ export const mockApi: Api = {
 			});
 		}
 		db.yearSettings[yearId] = levels.map((l) => ({ ...l }));
+		if (poids_mouvements !== undefined) {
+			const poids = Math.min(100, Math.max(0, Number(poids_mouvements)));
+			db.yearSettingsMeta[yearId] = {
+				...(db.yearSettingsMeta[yearId] ?? {}),
+				poids_mouvements: poids
+			};
+		}
 		audit(db, user, 'year.settings_update', String(yearId));
 		await saveDb();
 		return mockApi.getYearSettings(yearId);
@@ -539,8 +563,10 @@ export const mockApi: Api = {
 			...(db.yearSettingsMeta[yearId] ?? {}),
 			fige_le: new Date().toISOString().slice(0, 10)
 		};
-		for (const e of getStoredEnrollments(db).filter((x) => x.year_id === yearId && x.statut === 'previsionnelle')) {
-			e.statut = 'active';
+		const poids = db.yearSettingsMeta[yearId]?.poids_mouvements ?? 10;
+		for (const e of getStoredEnrollments(db).filter((x) => x.year_id === yearId)) {
+			if (e.statut === 'previsionnelle') e.statut = 'active';
+			e.poids_mouvements = poids;
 		}
 		audit(db, user, 'year.launch', year.libelle);
 		await saveDb();
@@ -617,6 +643,31 @@ export const mockApi: Api = {
 			}
 		}
 
+		const today = new Date().toISOString().slice(0, 10);
+		for (const ev of db.evenements.filter(
+			(e) => e.year_id === yearId && e.est_retraite && !e.annule && e.debut.slice(0, 10) <= today
+		)) {
+			const concerned = getStoredEnrollments(db).filter(
+				(e) =>
+					e.year_id === yearId &&
+					e.statut === 'active' &&
+					(ev.portee.paroisse ||
+						ev.portee.site_ids.length === 0 ||
+						ev.portee.site_ids.includes(e.site_id)) &&
+					(ev.portee.level_ids.length === 0 || ev.portee.level_ids.includes(e.level_id))
+			);
+			const presences = db.evenementPresences[ev.id] ?? [];
+			const missing = concerned.filter((e) => !presences.some((p) => p.enrollment_id === e.id));
+			if (missing.length > 0) {
+				issues.push({
+					code: 'evenement_presence_manquante',
+					message: `Présences de retraite manquantes : « ${ev.titre} » (${missing.length})`,
+					evenement_id: ev.id,
+					link: `/app/evenements/${ev.id}`
+				});
+			}
+		}
+
 		return issues;
 	},
 
@@ -672,7 +723,8 @@ export const mockApi: Api = {
 							site_id: e.site_id,
 							statut: 'previsionnelle',
 							seuil_moyenne: settings?.seuil_moyenne ?? 10,
-							seuil_presence: settings?.seuil_presence ?? 75
+							seuil_presence: settings?.seuil_presence ?? 75,
+							poids_mouvements: db.yearSettingsMeta[nextYear.id]?.poids_mouvements ?? 10
 						});
 					}
 				}
@@ -691,7 +743,8 @@ export const mockApi: Api = {
 						site_id: e.site_id,
 						statut: 'previsionnelle',
 						seuil_moyenne: settings?.seuil_moyenne ?? 10,
-						seuil_presence: settings?.seuil_presence ?? 75
+						seuil_presence: settings?.seuil_presence ?? 75,
+						poids_mouvements: db.yearSettingsMeta[nextYear.id]?.poids_mouvements ?? 10
 					});
 				}
 			}
@@ -779,7 +832,11 @@ export const mockApi: Api = {
 		if (data.role === 'admin' && actor.role !== 'admin') {
 			errors.role = ['Seul un administrateur peut créer un compte administrateur'];
 		}
-		const needsSite = data.role === 'responsable_local' || data.role === 'catechiste' || data.role === 'catechumene';
+		const needsSite =
+			data.role === 'responsable_local' ||
+			data.role === 'catechiste' ||
+			data.role === 'catechumene' ||
+			data.role === 'responsable_mouvement';
 		const needsClass = data.role === 'catechiste' || data.role === 'catechumene';
 		if (needsSite && !data.site_id) errors.site_id = ['Le site est obligatoire'];
 		if (needsClass && !data.class_id) errors.class_id = ['La classe est obligatoire'];
@@ -865,7 +922,8 @@ export const mockApi: Api = {
 				site_id: cls.site_id,
 				statut: 'active',
 				seuil_moyenne: settings?.seuil_moyenne ?? 10,
-				seuil_presence: settings?.seuil_presence ?? 75
+				seuil_presence: settings?.seuil_presence ?? 75,
+				poids_mouvements: db.yearSettingsMeta[cls.year_id]?.poids_mouvements ?? 10
 			});
 			user.site_id = cls.site_id;
 			user.class_id = cls.id;
@@ -1020,7 +1078,8 @@ export const mockApi: Api = {
 			site_id: cls.site_id,
 			statut: 'active',
 			seuil_moyenne: settings?.seuil_moyenne ?? 10,
-			seuil_presence: settings?.seuil_presence ?? 75
+			seuil_presence: settings?.seuil_presence ?? 75,
+			poids_mouvements: db.yearSettingsMeta[cls.year_id]?.poids_mouvements ?? 10
 		};
 		db.enrollments.push(stored);
 
@@ -1095,6 +1154,8 @@ export const mockApi: Api = {
 			);
 			if (!ok) throw new ApiClientError(403, 'Accès refusé');
 		} else if (user.role === 'catechumene' && user.identifiant !== c.identifiant) {
+			throw new ApiClientError(403, 'Accès refusé');
+		} else if (user.role === 'parent' || user.role === 'responsable_mouvement') {
 			throw new ApiClientError(403, 'Accès refusé');
 		}
 		return { ...c };
@@ -1238,8 +1299,21 @@ export const mockApi: Api = {
 			});
 		}
 
+		const previous = db.attendances[sessionId] ?? [];
 		db.attendances[sessionId] = items.map((i) => ({ ...i }));
 		session.presences_saisies = true;
+		for (const item of items) {
+			if (item.statut === 'absent') {
+				const prev = previous.find((p) => p.enrollment_id === item.enrollment_id);
+				if (!prev || prev.statut !== 'absent') {
+					notifyAbsence(
+						db,
+						item.enrollment_id,
+						`${session.type === 'messe' ? 'messe' : 'séance'} du ${session.date}`
+					);
+				}
+			}
+		}
 		audit(db, user, 'attendance.update', `session ${sessionId}${motif ? `: ${motif}` : ''}`);
 		await saveDb();
 		return [...items];
@@ -1372,6 +1446,22 @@ export const mockApi: Api = {
 				evaluation_id: ev.id
 			});
 		}
+		const concernedEnrs = getStoredEnrollments(db).filter(
+			(e) =>
+				e.year_id === data.year_id &&
+				e.statut === 'active' &&
+				data.level_ids.includes(e.level_id)
+		);
+		for (const e of concernedEnrs) {
+			notifyParentsOfType(
+				db,
+				e.catechumene_id,
+				'evaluation',
+				'Nouvelle évaluation',
+				`L'évaluation « ${ev.intitule} » est planifiée le ${ev.date}.`,
+				{ evaluation_id: ev.id }
+			);
+		}
 
 		audit(db, user, 'evaluation.create', ev.intitule);
 		await saveDb();
@@ -1487,11 +1577,33 @@ export const mockApi: Api = {
 		return result.sort((a, b) => b.date.localeCompare(a.date) || b.evaluation_id - a.evaluation_id);
 	},
 
-	async getNotifications() {
+	async getNotifications(params = {}) {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
-		return sortDesc([...(db.notifications[user.id] ?? [])], (n) => n.date);
+		let list = [...(db.notifications[user.id] ?? [])];
+		if (params.catechumene_id !== undefined) {
+			list = list.filter((n) => n.catechumene_id === params.catechumene_id);
+		}
+		return sortDesc(list, (n) => n.date);
+	},
+
+	async getNotificationPreferences(): Promise<NotificationPreferences> {
+		await delay();
+		const db = await ready();
+		const user = requireUser(db);
+		return prefsFor(db, user.id);
+	},
+
+	async updateNotificationPreferences(
+		prefs: Partial<NotificationPreferences>
+	): Promise<NotificationPreferences> {
+		await delay();
+		const db = await ready();
+		const user = requireUser(db);
+		db.notificationPrefs[user.id] = { ...prefsFor(db, user.id), ...prefs };
+		await saveDb();
+		return prefsFor(db, user.id);
 	},
 
 	async markNotificationRead(id) {
@@ -1692,10 +1804,20 @@ export const mockApi: Api = {
 				id: db.nextIds.notification++,
 				titre: 'Décisions publiées',
 				message: 'Les décisions de délibération sont disponibles.',
-				type: 'systeme',
+				type: 'decision',
 				date: new Date().toISOString().slice(0, 10),
 				lu: false
 			});
+			const cat = db.catechumenes.find((c) => c.identifiant === u.identifiant);
+			if (cat) {
+				notifyParentsOfType(
+					db,
+					cat.id,
+					'decision',
+					'Décision publiée',
+					`La décision concernant ${cat.prenoms} ${cat.nom} est disponible.`
+				);
+			}
 		}
 		audit(db, user, 'deliberation.publish', String(yearId));
 		await saveDb();
@@ -2065,6 +2187,17 @@ export const mockApi: Api = {
 				if (item.type === 'attendance') {
 					const payload = item.payload as AttendanceSyncPayload;
 					await mockApi.putSessionAttendances(payload.session_id, payload.items);
+				} else if (item.type === 'repetition_presence') {
+					const payload = item.payload as import('../types').RepetitionPresenceSyncPayload;
+					await mockApi.putRepetitionPresences(payload.repetition_id, payload.items, payload.motif);
+				} else if (item.type === 'evenement_presence') {
+					const payload = item.payload as import('../types').EvenementPresenceSyncPayload;
+					await mockApi.putEvenementPresences(
+						payload.evenement_id,
+						payload.class_id,
+						payload.items,
+						payload.motif
+					);
 				} else {
 					const payload = item.payload as GradeSyncPayload;
 					await mockApi.putEvaluationGrades(
@@ -2140,7 +2273,18 @@ export const mockApi: Api = {
 		await delay();
 		currentToken = null;
 		await resetDb();
-	}
+	},
+
+	...createPhase2Api({
+		delay,
+		ready,
+		requireUser,
+		audit,
+		tempPassword,
+		buildResultRow,
+		getGrades: (enrollmentId) => mockApi.getGrades(enrollmentId),
+		getAttendances: (enrollmentId) => mockApi.getAttendances(enrollmentId)
+	})
 };
 
 /** Permet au store auth d'injecter le token mock après restauration. */

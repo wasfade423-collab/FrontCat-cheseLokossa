@@ -53,6 +53,17 @@
 			{ href: '/app/dashboard', label: 'Accueil', icon: Home },
 			{ href: '/app/utilisateurs', label: 'Comptes', icon: Users },
 			{ href: '/app/profil', label: 'Profil', icon: UserRound }
+		],
+		parent: [
+			{ href: '/app/dashboard', label: 'Accueil', icon: Home },
+			{ href: '/app/enfants', label: 'Enfants', icon: Users },
+			{ href: '/app/calendrier', label: 'Agenda', icon: CalendarDays },
+			{ href: '/app/notifications', label: 'Alertes', icon: ClipboardList },
+			{ href: '/app/profil', label: 'Profil', icon: UserRound }
+		],
+		responsable_mouvement: [
+			{ href: '/app/mes-mouvements', label: 'Mouvements', icon: Users },
+			{ href: '/app/profil', label: 'Profil', icon: UserRound }
 		]
 	};
 

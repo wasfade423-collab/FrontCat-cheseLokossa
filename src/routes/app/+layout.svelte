@@ -18,7 +18,7 @@
 		if (!auth.user) { goto('/login'); return; }
 		if (auth.user.must_change_password) { goto('/change-password'); return; }
 		const path = page.url.pathname;
-		if (!can(auth.user.role, path)) {
+		if (!can(auth.user.role, path, auth.user)) {
 			ui.toast('Accès non autorisé pour votre rôle', 'warning');
 			goto(homePathForRole(auth.user.role));
 		}
