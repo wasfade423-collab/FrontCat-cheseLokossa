@@ -13,6 +13,7 @@
 	import type { LayoutProps } from './$types';
 	let { children }: LayoutProps = $props();
 	let evalModal = $state(false);
+	let eventModal = $state(false);
 	$effect(() => {
 		if (!auth.ready) return;
 		if (!auth.user) { goto('/login'); return; }
@@ -29,6 +30,10 @@
 				if (notifications.unread.some((n) => n.type === 'evaluation') &&
 					(auth.user?.role === 'catechiste' || auth.user?.role === 'responsable_local')) {
 					evalModal = true;
+				}
+				if (notifications.unread.some((n) => n.type === 'evenement') &&
+					(auth.user?.role === 'catechiste' || auth.user?.role === 'responsable_local')) {
+					eventModal = true;
 				}
 			});
 		}
@@ -48,5 +53,18 @@
 			{/each}
 		</ul>
 		<Button class="w-full" onclick={async () => { await notifications.markAllEvalRead(); evalModal = false; }}>J'ai pris connaissance</Button>
+	</Modal>
+	<Modal bind:open={eventModal} title="Nouvel événement">
+		<ul class="mb-4 space-y-2">
+			{#each notifications.unread.filter((n) => n.type === 'evenement') as n}
+				<li class="rounded-xl bg-[var(--color-accent-50)] p-3 text-sm">{n.message}</li>
+			{/each}
+		</ul>
+		<Button class="w-full" onclick={async () => {
+			for (const n of notifications.unread.filter((x) => x.type === 'evenement')) {
+				await notifications.markRead(n.id);
+			}
+			eventModal = false;
+		}}>J'ai pris connaissance</Button>
 	</Modal>
 {/if}

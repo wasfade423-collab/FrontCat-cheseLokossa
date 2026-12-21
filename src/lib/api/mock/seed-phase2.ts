@@ -375,4 +375,19 @@ export function seedPhase2(db: DemoDb, rand: () => number): void {
 		body: 'Retraite de Carême le 04/01/2027.',
 		created_at: '2026-12-15T09:00:00Z'
 	});
+
+	const n3Class = db.classes.find((c) => c.year_id === 2 && c.level_id === 3 && c.site_id === 1);
+	if (n3Class?.catechiste_id) {
+		const list = db.notifications[n3Class.catechiste_id] ?? (db.notifications[n3Class.catechiste_id] = []);
+		list.unshift({
+			id: db.nextIds.notification++,
+			titre: 'Retraite programmée',
+			message:
+				'Retraite « Retraite de Carême » le 04/01/2027. Merci de saisir la présence de votre classe.',
+			type: 'evenement',
+			date: '2026-12-15',
+			lu: false,
+			evenement_id: retraiteAVenir.id
+		});
+	}
 }
