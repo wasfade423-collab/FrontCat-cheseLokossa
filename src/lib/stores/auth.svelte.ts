@@ -40,11 +40,17 @@ class AuthStore {
 				try {
 					this.user = await api.me();
 					await persistUser(this.user);
+					void import('#lib/offline/queue').then(({ bindQueueUser }) => {
+						bindQueueUser(() => auth.user?.id ?? null);
+					});
 				} catch (err) {
 					if (isUnauthorizedError(err)) {
 						await this.clearSession(false);
 					} else {
 						this.user = cachedUser;
+						void import('#lib/offline/queue').then(({ bindQueueUser }) => {
+							bindQueueUser(() => auth.user?.id ?? null);
+						});
 					}
 				}
 			}
@@ -67,7 +73,12 @@ class AuthStore {
 		this.user = res.user;
 		await set(TOKEN_KEY, res.token);
 		await persistUser(res.user);
-		void import('./sync.svelte').then(({ syncStore }) => syncStore.resumeAfterLogin());
+		void import('./sync.svelte').then(({ syncStore }) => {
+			void import('#lib/offline/queue').then(({ bindQueueUser }) => {
+				bindQueueUser(() => auth.user?.id ?? null);
+			});
+			void syncStore.resumeAfterLogin();
+		});
 		return res.user;
 	}
 

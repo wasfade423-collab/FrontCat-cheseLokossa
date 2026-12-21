@@ -10,7 +10,7 @@ describe('Étape 0 — libellé écran Délibération', () => {
 		const source = readFileSync(pagePath, 'utf8');
 		const movementLines = source
 			.split('\n')
-			.filter((line) => line.includes('taux_mouvements') && line.includes('formatPercent'));
+			.filter((line: string) => line.includes('taux_mouvements') && line.includes('formatPercent'));
 
 		expect(movementLines.length).toBeGreaterThan(0);
 

@@ -131,7 +131,8 @@ describe('Étape 5 — timeout et reprise automatique', () => {
 		await enqueue({
 			client_id: 'relogin-1',
 			type: 'attendance',
-			payload: { session_id: 1, items: [] }
+			payload: { session_id: 1, items: [] },
+			user_id: 3
 		});
 		const syncSpy = vi.spyOn(api, 'sync').mockResolvedValue({
 			results: [{ client_id: 'relogin-1', ok: true }]

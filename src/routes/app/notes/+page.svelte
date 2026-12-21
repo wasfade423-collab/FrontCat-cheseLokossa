@@ -5,6 +5,9 @@
 	import { ui } from '#lib/stores/ui.svelte';
 	import { syncStore } from '#lib/stores/sync.svelte';
 	import { persistThenSync } from '#lib/offline/save';
+	import { listQueue } from '#lib/offline/queue';
+	import { mergePendingGrades, pendingBadge } from '#lib/offline/pending';
+	import PendingSyncBadge from '#lib/components/domain/PendingSyncBadge.svelte';
 	import Select from '#lib/components/ui/Select.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import GradeRow from '#lib/components/domain/GradeRow.svelte';
@@ -17,9 +20,14 @@
 	let locked = $state(false);
 	let lockReason = $state('');
 	let ready = $state(false);
+	let pendingLabel = $state<string | null>(null);
 
 	async function load() {
-		evaluations = await api.getEvaluations({ year_id: 2 });
+		try {
+			evaluations = await api.getEvaluations({ year_id: 2 });
+		} catch {
+			evaluations = [];
+		}
 		const qid = Number(page.url.searchParams.get('evaluation_id') || 0);
 		evaluationId =
 			qid ||
@@ -38,23 +46,37 @@
 			ready = true;
 			return;
 		}
-		const [res, grades, lock] = await Promise.all([
-			api.getEnrollments({ class_id: auth.user.class_id, year_id: 2 }),
-			api.getEvaluationGrades(evaluationId, auth.user.class_id),
-			api.getClassLock(auth.user.class_id)
-		]);
+		let grades: Grade[] = [];
+		try {
+			const [res, existing, lock] = await Promise.all([
+				api.getEnrollments({ class_id: auth.user.class_id, year_id: 2 }),
+				api.getEvaluationGrades(evaluationId, auth.user.class_id),
+				api.getClassLock(auth.user.class_id)
+			]);
+			enrollments = res.data;
+			grades = existing;
+			locked = lock.locked;
+			lockReason = lock.reason ?? '';
+		} catch {
+			/* hors-ligne : fusion des saisies locales */
+		}
+		const merged = mergePendingGrades(
+			grades,
+			await listQueue(),
+			auth.user?.id ?? null,
+			evaluationId,
+			auth.user.class_id!
+		);
+		pendingLabel = merged.pending ? pendingBadge(merged.pending) : null;
 		const nextNotes: Record<number, number | null> = {};
 		const nextAbsents: Record<number, boolean> = {};
-		for (const e of res.data) {
-			const g = grades.find((x) => x.enrollment_id === e.id);
+		for (const e of enrollments) {
+			const g = merged.items.find((x) => x.enrollment_id === e.id);
 			nextNotes[e.id] = g?.note ?? null;
 			nextAbsents[e.id] = g?.absent ?? false;
 		}
 		notes = nextNotes;
 		absents = nextAbsents;
-		enrollments = res.data;
-		locked = lock.locked;
-		lockReason = lock.reason ?? '';
 		ready = true;
 	}
 
@@ -98,7 +120,10 @@
 
 <div class="page space-y-4">
 	<div class="flex flex-wrap items-end justify-between gap-3">
-		<h1 class="font-serif text-2xl text-[var(--color-primary)]">Saisie des notes</h1>
+		<div>
+			<h1 class="font-serif text-2xl text-[var(--color-primary)]">Saisie des notes</h1>
+			<PendingSyncBadge label={pendingLabel} />
+		</div>
 		<Button onclick={save} disabled={locked}>Enregistrer</Button>
 	</div>
 	{#if locked}

@@ -5,7 +5,10 @@
 	import { ui } from '#lib/stores/ui.svelte';
 	import { syncStore } from '#lib/stores/sync.svelte';
 	import { persistThenSync } from '#lib/offline/save';
+	import { listQueue } from '#lib/offline/queue';
+	import { mergePendingEvenementPresences, pendingBadge } from '#lib/offline/pending';
 	import AttendanceRow from '#lib/components/domain/AttendanceRow.svelte';
+	import PendingSyncBadge from '#lib/components/domain/PendingSyncBadge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Input from '#lib/components/ui/Input.svelte';
@@ -23,6 +26,7 @@
 	let error = $state('');
 	let classId = $state(0);
 	let classes = $state<{ id: number; nom: string }[]>([]);
+	let pendingLabel = $state<string | null>(null);
 
 	async function load() {
 		loading = true;
@@ -43,18 +47,39 @@
 				classId = classId || classes[0]?.id || 0;
 				enrollments = all.filter((e) => e.class_id === classId);
 			}
-			const existing = await api.getEvenementPresences(id, classId || undefined);
+			let existing: EvenementPresence[] = [];
+			try {
+				existing = await api.getEvenementPresences(id, classId || undefined);
+			} catch {
+				existing = [];
+			}
+			const merged = mergePendingEvenementPresences(
+				existing,
+				await listQueue(),
+				auth.user?.id ?? null,
+				id,
+				classId
+			);
+			pendingLabel = merged.pending ? pendingBadge(merged.pending) : null;
 			const nextMap: Record<number, PresenceStatus> = {};
 			const nextMotifs: Record<number, string> = {};
 			for (const e of enrollments) {
-				const row = existing.find((a) => a.enrollment_id === e.id);
+				const row = merged.items.find((a) => a.enrollment_id === e.id);
 				nextMap[e.id] = row?.statut || 'present';
 				nextMotifs[e.id] = row?.motif ?? '';
 			}
 			map = nextMap;
 			motifs = nextMotifs;
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Erreur';
+			const merged = mergePendingEvenementPresences(
+				[],
+				await listQueue(),
+				auth.user?.id ?? null,
+				id,
+				classId
+			);
+			pendingLabel = merged.pending ? pendingBadge(merged.pending) : null;
+			if (!merged.pending) error = e instanceof Error ? e.message : 'Erreur';
 		} finally {
 			loading = false;
 		}
@@ -124,6 +149,7 @@
 			<div>
 				<h1 class="font-serif text-2xl text-[var(--color-primary)]">Présences — {ev.titre}</h1>
 				<p class="text-sm text-[var(--color-muted)]">{formatDate(ev.debut)}</p>
+				<PendingSyncBadge label={pendingLabel} />
 			</div>
 			<div class="flex gap-2">
 				<Button variant="secondary" onclick={allPresent}>Tous présents</Button>

@@ -1,6 +1,9 @@
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
+
+const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
 	plugins: [
@@ -13,7 +16,7 @@ export default defineConfig({
 	],
 	resolve: {
 		alias: {
-			'#lib': path.resolve(import.meta.dirname, './src/lib')
+			'#lib': path.resolve(rootDir, './src/lib')
 		}
 	},
 	test: {

@@ -1,5 +1,5 @@
 import type { SyncItem } from '#lib/api/types';
-import { enqueue, listQueue, syncAll, type QueueItem } from './queue';
+import { currentQueueUserId, enqueue, listQueue, syncAll, type QueueItem } from './queue';
 
 export interface PersistResult {
 	item: QueueItem;
@@ -20,7 +20,8 @@ export async function persistThenSync(
 		type,
 		payload,
 		client_id: crypto.randomUUID(),
-		href
+		href,
+		user_id: currentQueueUserId() ?? undefined
 	});
 
 	let synced = false;

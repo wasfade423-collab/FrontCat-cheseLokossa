@@ -13,6 +13,22 @@ export interface QueueItem extends SyncItem {
 	status?: QueueItemStatus;
 	errorDetails?: Record<string, string[]>;
 	href?: string;
+	user_id?: number;
+}
+
+let readCurrentUserId: () => number | null = () => null;
+
+export function bindQueueUser(getter: () => number | null): void {
+	readCurrentUserId = getter;
+}
+
+export function currentQueueUserId(): number | null {
+	return readCurrentUserId();
+}
+
+export function belongsToCurrentUser(item: QueueItem, userId = readCurrentUserId()): boolean {
+	if (userId == null) return item.user_id == null;
+	return item.user_id === userId;
 }
 
 export function isValidationError(item: QueueItem): boolean {
@@ -138,7 +154,8 @@ export async function enqueue(
 			payload: item.payload,
 			created_at: new Date().toISOString(),
 			status: 'pending',
-			href: item.href
+			href: item.href,
+			user_id: item.user_id ?? readCurrentUserId() ?? undefined
 		};
 		kept.push(row);
 		await write(kept);
@@ -149,6 +166,10 @@ export async function enqueue(
 
 export async function listQueue() {
 	return read();
+}
+
+export async function listQueueForCurrentUser() {
+	return (await read()).filter((item) => belongsToCurrentUser(item));
 }
 
 /** Alias for listQueue */
@@ -215,7 +236,9 @@ async function markBatchValidationError(
 
 export async function syncAll() {
 	return withLock('sync', async () => {
-		const batch = (await withLock('queue', () => read())).filter(isRetryable);
+		const batch = (await withLock('queue', () => read())).filter(
+			(item) => isRetryable(item) && belongsToCurrentUser(item)
+		);
 		if (!batch.length) return { synced: 0, failed: 0 };
 
 		let payload: SyncResult;

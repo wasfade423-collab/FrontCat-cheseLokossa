@@ -1,12 +1,14 @@
 import {
+	bindQueueUser,
 	enqueue,
 	isRetryable,
 	isValidationError,
-	listQueue,
+	listQueueForCurrentUser,
 	subscribeQueue,
 	syncAll,
 	type QueueItem
 } from '#lib/offline/queue';
+import { auth } from './auth.svelte';
 import { isOnline, pingApi, subscribeNetwork } from '#lib/offline/network';
 import { USE_MOCK } from '#lib/api';
 import type { SyncItem } from '#lib/api/types';
@@ -36,6 +38,7 @@ class SyncStore {
 	init() {
 		this.#unsub?.();
 		this.#unsubQueue?.();
+		bindQueueUser(() => auth.user?.id ?? null);
 		this.online = isOnline();
 		this.#unsub = subscribeNetwork((o) => {
 			const wasOffline = !this.online;
@@ -86,7 +89,7 @@ class SyncStore {
 	}
 
 	async refresh() {
-		const q = await listQueue();
+		const q = await listQueueForCurrentUser();
 		this.pending = q.length;
 		this.retryable = q.filter(isRetryable).length;
 		this.validationErrors = q.filter(isValidationError);
