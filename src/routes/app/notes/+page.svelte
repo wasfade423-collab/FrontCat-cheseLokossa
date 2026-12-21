@@ -4,7 +4,7 @@
 	import { auth } from '#lib/stores/auth.svelte';
 	import { ui } from '#lib/stores/ui.svelte';
 	import { syncStore } from '#lib/stores/sync.svelte';
-	import { enqueue } from '#lib/offline/queue';
+	import { persistThenSync } from '#lib/offline/save';
 	import Select from '#lib/components/ui/Select.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import GradeRow from '#lib/components/domain/GradeRow.svelte';
@@ -69,17 +69,14 @@
 			absent: !!absents[e.id]
 		}));
 		try {
-			if (!syncStore.online) {
-				await enqueue({
-					type: 'grade',
-					payload: { evaluation_id: evaluationId, class_id: auth.user!.class_id, items }
-				});
-				await syncStore.refresh();
-				ui.toast('Notes enregistrées hors-ligne', 'success');
-			} else {
-				await api.putEvaluationGrades(evaluationId, auth.user!.class_id!, items);
-				ui.toast('Notes enregistrées', 'success');
-			}
+			const { synced } = await persistThenSync('grade', {
+				evaluation_id: evaluationId,
+				class_id: auth.user!.class_id!,
+				items
+			});
+			await syncStore.refresh();
+			if (synced) ui.toast('Notes enregistrées', 'success');
+			else ui.toast('En attente de synchronisation', 'warning');
 		} catch (e) {
 			ui.toast(e instanceof Error ? e.message : 'Erreur', 'error');
 		}

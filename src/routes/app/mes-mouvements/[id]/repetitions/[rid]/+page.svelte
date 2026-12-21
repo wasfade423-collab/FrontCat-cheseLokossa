@@ -9,7 +9,7 @@
 	} from '#lib/api';
 	import { ui } from '#lib/stores/ui.svelte';
 	import { syncStore } from '#lib/stores/sync.svelte';
-	import { enqueue } from '#lib/offline/queue';
+	import { persistThenSync } from '#lib/offline/save';
 	import AttendanceRow from '#lib/components/domain/AttendanceRow.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
@@ -72,17 +72,14 @@
 			return;
 		}
 		try {
-			if (!syncStore.online) {
-				await enqueue({
-					type: 'repetition_presence',
-					payload: { repetition_id: rid, items, motif: motifCorrection || undefined }
-				});
-				await syncStore.refresh();
-				ui.toast('Enregistré hors-ligne', 'success');
-			} else {
-				await api.putRepetitionPresences(rid, items, motifCorrection || undefined);
-				ui.toast('Présences enregistrées', 'success');
-			}
+			const { synced } = await persistThenSync('repetition_presence', {
+				repetition_id: rid,
+				items,
+				motif: motifCorrection || undefined
+			});
+			await syncStore.refresh();
+			if (synced) ui.toast('Présences enregistrées', 'success');
+			else ui.toast('En attente de synchronisation', 'warning');
 		} catch (e) {
 			ui.toast(e instanceof Error ? e.message : 'Erreur', 'error');
 		}

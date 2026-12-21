@@ -4,7 +4,7 @@
 	import { auth } from '#lib/stores/auth.svelte';
 	import { ui } from '#lib/stores/ui.svelte';
 	import { syncStore } from '#lib/stores/sync.svelte';
-	import { enqueue } from '#lib/offline/queue';
+	import { persistThenSync } from '#lib/offline/save';
 	import AttendanceRow from '#lib/components/domain/AttendanceRow.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Input from '#lib/components/ui/Input.svelte';
@@ -76,17 +76,14 @@
 			return;
 		}
 		try {
-			if (!syncStore.online) {
-				await enqueue({
-					type: 'attendance',
-					payload: { session_id: sessionId, items, motif: motifCorrection || undefined }
-				});
-				await syncStore.refresh();
-				ui.toast('Enregistré hors-ligne', 'success');
-			} else {
-				await api.putSessionAttendances(sessionId, items, motifCorrection || undefined);
-				ui.toast('Présences enregistrées', 'success');
-			}
+			const { synced } = await persistThenSync('attendance', {
+				session_id: sessionId,
+				items,
+				motif: motifCorrection || undefined
+			});
+			await syncStore.refresh();
+			if (synced) ui.toast('Présences enregistrées', 'success');
+			else ui.toast('En attente de synchronisation', 'warning');
 		} catch (e) {
 			ui.toast(e instanceof Error ? e.message : 'Erreur', 'error');
 		}

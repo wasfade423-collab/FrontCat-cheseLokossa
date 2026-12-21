@@ -70,6 +70,7 @@ import { createPhase2Api, mouvementsGeres } from './phase2';
 let currentToken: string | null = null;
 
 function delay(ms?: number): Promise<void> {
+	if (import.meta.env.MODE === 'test') return Promise.resolve();
 	const wait = ms ?? 200 + Math.floor(Math.random() * 300);
 	return new Promise((resolve) => setTimeout(resolve, wait));
 }
@@ -2188,7 +2189,14 @@ export const mockApi: Api = {
 		requireUser(db);
 		const results: SyncResult['results'] = [];
 
+		if (!db.syncProcessedClientIds) db.syncProcessedClientIds = [];
+		const processed = new Set(db.syncProcessedClientIds);
+
 		for (const item of items) {
+			if (item.client_id && processed.has(item.client_id)) {
+				results.push({ client_id: item.client_id, ok: true });
+				continue;
+			}
 			try {
 				if (item.type === 'attendance') {
 					const payload = item.payload as AttendanceSyncPayload;
@@ -2213,12 +2221,17 @@ export const mockApi: Api = {
 					);
 				}
 				results.push({ client_id: item.client_id, ok: true });
+				if (item.client_id) {
+					processed.add(item.client_id);
+					db.syncProcessedClientIds = [...processed];
+				}
 			} catch (err) {
 				const message =
 					err instanceof ApiClientError ? err.message : 'Erreur de synchronisation';
 				results.push({ client_id: item.client_id, ok: false, error: message });
 			}
 		}
+		await saveDb();
 		return { results };
 	},
 

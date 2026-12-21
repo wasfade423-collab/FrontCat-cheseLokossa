@@ -17,8 +17,11 @@ async function write(items: QueueItem[]) {
 
 export async function enqueue(item: Omit<QueueItem, 'client_id' | 'created_at'> & { client_id?: string }) {
 	const items = await read();
+	const client_id = item.client_id || crypto.randomUUID();
+	const existing = items.find((row) => row.client_id === client_id);
+	if (existing) return existing;
 	const row: QueueItem = {
-		client_id: item.client_id || crypto.randomUUID(),
+		client_id,
 		type: item.type,
 		payload: item.payload,
 		created_at: new Date().toISOString()

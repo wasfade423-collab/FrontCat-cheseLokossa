@@ -29,7 +29,7 @@ class SyncStore {
 	async enqueueAttendance(payload: SyncItem['payload'], clientId?: string) {
 		const item = await enqueue({ type: 'attendance', payload, client_id: clientId });
 		await this.refresh();
-		if (this.online) void this.sync();
+		void this.sync();
 		return item;
 	}
 
@@ -37,12 +37,12 @@ class SyncStore {
 	async enqueueGrade(payload: SyncItem['payload'], clientId?: string) {
 		const item = await enqueue({ type: 'grade', payload, client_id: clientId });
 		await this.refresh();
-		if (this.online) void this.sync();
+		void this.sync();
 		return item;
 	}
 
 	async sync() {
-		if (!this.online || this.syncing) return;
+		if (this.syncing) return;
 		this.syncing = true;
 		try {
 			const res = await syncAll();

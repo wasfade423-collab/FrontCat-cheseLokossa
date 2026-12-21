@@ -1,0 +1,34 @@
+import type { SyncItem } from '#lib/api/types';
+import { enqueue, listQueue, syncAll, type QueueItem } from './queue';
+
+export interface PersistResult {
+	item: QueueItem;
+	synced: boolean;
+}
+
+/**
+ * Enregistre d'abord la saisie dans IndexedDB avec un client_id unique,
+ * puis déclenche la synchronisation. La saisie n'est jamais envoyée
+ * directement au réseau avant d'être persistée localement.
+ */
+export async function persistThenSync(
+	type: SyncItem['type'],
+	payload: SyncItem['payload']
+): Promise<PersistResult> {
+	const item = await enqueue({
+		type,
+		payload,
+		client_id: crypto.randomUUID()
+	});
+
+	let synced = false;
+	try {
+		await syncAll();
+		const remaining = await listQueue();
+		synced = !remaining.some((row) => row.client_id === item.client_id);
+	} catch {
+		synced = false;
+	}
+
+	return { item, synced };
+}
