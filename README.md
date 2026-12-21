@@ -44,6 +44,10 @@ Mot de passe commun : `Demo1234`
 | Responsable local | `responsable1` |
 | Catéchumène | `kt001` |
 | Admin | `admin` |
+| Parent (2 enfants) | `parent1` |
+| Parent | `parent2` |
+| Responsable Chorale (Sainte-Anne) | `mouv1` |
+| Responsable Lecteurs | `mouv2` |
 
 ## Côté Laravel (API réelle)
 

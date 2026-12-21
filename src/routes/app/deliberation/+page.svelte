@@ -78,7 +78,7 @@
 	}
 
 	function motifRequiredFor(row: ResultRow, chosen: 'admis' | 'refuse') {
-		return chosen !== row.decision_auto;
+		return chosen !== row.decision_auto || chosen !== row.decision_finale;
 	}
 
 	function batchMotifRequired(kind: 'admis' | 'refuse') {

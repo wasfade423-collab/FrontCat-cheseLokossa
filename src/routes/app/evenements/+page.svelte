@@ -43,13 +43,17 @@
 	}
 
 	const filtered = $derived(
-		items.filter((ev) => {
-			const d = ev.debut.slice(0, 10);
-			if (filtre === 'annules') return ev.annule;
-			if (ev.annule) return false;
-			if (filtre === 'avenir') return d >= today;
-			return d < today;
-		})
+		items
+			.filter((ev) => {
+				const d = ev.debut.slice(0, 10);
+				if (filtre === 'annules') return ev.annule;
+				if (ev.annule) return false;
+				if (filtre === 'avenir') return d >= today;
+				return d < today;
+			})
+			.sort((a, b) =>
+				filtre === 'avenir' ? a.debut.localeCompare(b.debut) : b.debut.localeCompare(a.debut)
+			)
 	);
 
 	$effect(() => {
@@ -116,7 +120,7 @@
 						<div>
 							<p class="font-semibold">{ev.titre}</p>
 							<p class="text-sm text-[var(--color-muted)]">
-								{formatDate(ev.debut)}{#if ev.lieu} · {ev.lieu}{/if}
+								{formatDate(ev.debut)}{#if ev.lieu}&nbsp;· {ev.lieu}{/if}
 							</p>
 						</div>
 						<div class="flex flex-wrap gap-2">

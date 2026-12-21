@@ -9,6 +9,13 @@ import type { DemoDb, StoredEnrollment } from './db';
 import { getStoredEnrollments } from './db';
 import { concernedEnrollments } from './presence';
 
+function formatFrDate(iso: string): string {
+	const d = iso.slice(0, 10);
+	const [y, m, day] = d.split('-');
+	if (!y || !m || !day) return d;
+	return `${day}/${m}/${y}`;
+}
+
 export const DEFAULT_PREFS: NotificationPreferences = {
 	evenement: true,
 	absence: true,
@@ -103,7 +110,7 @@ export function notifyConcernedOfEvent(
 		const messageBase =
 			kind === 'annule'
 				? `${prefix} « ${ev.titre} » annulé${extra ? ` : ${extra}` : ''}.`
-				: `${prefix} « ${ev.titre} » le ${ev.debut.slice(0, 10)}${ev.lieu ? ` à ${ev.lieu}` : ''}.`;
+				: `${prefix} « ${ev.titre} » le ${formatFrDate(ev.debut)}${ev.lieu ? ` à ${ev.lieu}` : ''}.`;
 
 		const catUser = catechumeneUser(db, e.catechumene_id);
 		if (catUser && !seenUsers.has(catUser.id)) {

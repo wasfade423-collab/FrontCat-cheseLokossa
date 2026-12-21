@@ -1654,7 +1654,10 @@ export const mockApi: Api = {
 		if (!e) throw new ApiClientError(404, 'Inscription introuvable');
 		assertClassUnlocked(db, e.class_id);
 		const row = buildResultRow(db, e);
-		if (data.decision !== row.decision_auto && !data.motif?.trim()) {
+		if (
+			(data.decision !== row.decision_auto || data.decision !== row.decision_finale) &&
+			!data.motif?.trim()
+		) {
 			throw new ApiClientError(422, 'Motif obligatoire en cas de modification', {
 				motif: ['Le motif est obligatoire']
 			});
@@ -1682,7 +1685,10 @@ export const mockApi: Api = {
 		if (!e) throw new ApiClientError(404, 'Inscription introuvable');
 		assertClassUnlocked(db, e.class_id);
 		const row = buildResultRow(db, e);
-		if (data.decision !== row.decision_auto && !data.motif?.trim()) {
+		if (
+			(data.decision !== row.decision_auto || data.decision !== row.decision_finale) &&
+			!data.motif?.trim()
+		) {
 			throw new ApiClientError(422, 'Motif obligatoire en cas de modification', {
 				motif: ['Le motif est obligatoire']
 			});

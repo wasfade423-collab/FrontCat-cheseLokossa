@@ -91,7 +91,7 @@
 		<div class="flex flex-wrap items-start justify-between gap-3">
 			<div>
 				<h1 class="font-serif text-2xl text-[var(--color-primary)]">{ev.titre}</h1>
-				<p class="text-sm text-[var(--color-muted)]">{formatDate(ev.debut)}{#if ev.lieu} · {ev.lieu}{/if}</p>
+				<p class="text-sm text-[var(--color-muted)]">{formatDate(ev.debut)}{#if ev.lieu}&nbsp;· {ev.lieu}{/if}</p>
 			</div>
 			<div class="flex flex-wrap gap-2">
 				{#if ev.obligatoire}<Badge tone="danger">Obligatoire</Badge>{/if}

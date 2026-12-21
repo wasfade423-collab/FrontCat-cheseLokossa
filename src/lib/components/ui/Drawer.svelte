@@ -12,7 +12,13 @@
 		title?: string;
 		children?: Snippet;
 	} = $props();
+
+	function onKey(e: KeyboardEvent) {
+		if (e.key === 'Escape' && open) open = false;
+	}
 </script>
+
+<svelte:window onkeydown={onKey} />
 
 {#if open}
 	<div
