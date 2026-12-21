@@ -20,27 +20,40 @@ export default defineConfig({
 					runes: ({ filename }) =>
 						filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 				},
+				paths: {
+					relative: false
+				},
 				adapter: adapter({
 					fallback: 'index.html',
 					strict: false
-				}),
+				})
 			},
 			{
 				registerType: 'autoUpdate',
+				injectRegister: false,
+				manifestFilename: 'manifest.webmanifest',
 				manifest: {
+					id: '/',
 					name: 'Catéchèse Paroissiale',
 					short_name: 'Catéchèse',
 					description: 'Plateforme de gestion de la catéchèse paroissiale',
 					lang: 'fr',
 					display: 'standalone',
-					theme_color: '#1F3A5F',
+					theme_color: '#1B355B',
 					background_color: '#FAF8F4',
 					start_url: '/',
+					scope: '/',
 					icons: [
-						{ src: '/pwa-192.png', sizes: '192x192', type: 'image/png' },
-						{ src: '/pwa-512.png', sizes: '512x512', type: 'image/png' },
+						{ src: '/pwa-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+						{ src: '/pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
 						{
-							src: '/pwa-512.png',
+							src: '/pwa-192-maskable.png',
+							sizes: '192x192',
+							type: 'image/png',
+							purpose: 'maskable'
+						},
+						{
+							src: '/pwa-512-maskable.png',
 							sizes: '512x512',
 							type: 'image/png',
 							purpose: 'maskable'
@@ -50,12 +63,14 @@ export default defineConfig({
 				kit: {
 					includeVersionFile: true,
 					adapterFallback: 'index.html',
-					spa: true
+					spa: {
+						fallbackMapping: '/'
+					}
 				},
 				generateSW: {
 					globStrict: false,
-					globPatterns: ['client/**/*.{js,css,ico,png,svg,webp,woff,woff2,html}', '*.html'],
-					navigateFallback: '/index.html',
+					globPatterns: ['client/**/*.{js,css,ico,png,svg,webp,woff,woff2,webmanifest}'],
+					navigateFallback: '/',
 					navigateFallbackDenylist: [/^\/api/],
 					runtimeCaching: [
 						{

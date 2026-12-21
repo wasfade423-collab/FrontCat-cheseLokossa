@@ -2,8 +2,10 @@
 	import '../app.css';
 	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
+	import PwaInstallBanner from '#lib/components/layout/PwaInstallBanner.svelte';
 	import Toast from '#lib/components/ui/Toast.svelte';
 	import { auth } from '#lib/stores/auth.svelte';
+	import { pwa } from '#lib/stores/pwa.svelte';
 	import { syncStore } from '#lib/stores/sync.svelte';
 	import { theme } from '#lib/stores/theme.svelte';
 	import type { LayoutProps } from './$types';
@@ -12,6 +14,7 @@
 
 	$effect(() => {
 		theme.init();
+		pwa.init();
 		void auth.restore();
 		syncStore.init();
 	});
@@ -23,6 +26,7 @@
 </svelte:head>
 
 <Toast />
+<PwaInstallBanner />
 {#key page.url.pathname}
 	<div
 		class="page-enter"
