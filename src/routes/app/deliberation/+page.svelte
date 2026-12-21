@@ -271,7 +271,7 @@
 							<p class="text-xs text-[var(--color-muted)]">
 								Catéchèse {formatPercent(r.taux_presence_catechese, 1)}
 								{#if r.taux_mouvements != null}
-									· Mouvements {formatPercent(r.taux_mouvements, 1)} ({r.poids_mouvements} %)
+									· Mouvement {formatPercent(r.taux_mouvements, 1)}
 								{/if}
 							</p>
 							{#if r.motif_auto}<p class="text-xs font-semibold text-[var(--color-danger)]">{r.motif_auto}</p>{/if}
