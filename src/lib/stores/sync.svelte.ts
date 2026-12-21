@@ -1,4 +1,4 @@
-import { enqueue, listQueue, syncAll } from '#lib/offline/queue';
+import { enqueue, listQueue, subscribeQueue, syncAll } from '#lib/offline/queue';
 import { isOnline, subscribeNetwork } from '#lib/offline/network';
 import type { SyncItem } from '#lib/api/types';
 import { ui } from './ui.svelte';
@@ -9,14 +9,19 @@ class SyncStore {
 	syncing = $state(false);
 	lastConfirmed = $state(false);
 	#unsub: (() => void) | null = null;
+	#unsubQueue: (() => void) | null = null;
 
 	init() {
 		this.#unsub?.();
+		this.#unsubQueue?.();
 		this.online = isOnline();
 		this.#unsub = subscribeNetwork((o) => {
 			const wasOffline = !this.online;
 			this.online = o;
 			if (o && wasOffline) void this.sync();
+		});
+		this.#unsubQueue = subscribeQueue(() => {
+			void this.refresh();
 		});
 		void this.refresh().then(() => { if (this.online && this.pending > 0) void this.sync(); });
 	}
