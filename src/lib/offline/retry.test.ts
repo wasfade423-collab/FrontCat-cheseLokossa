@@ -38,6 +38,7 @@ describe('Étape 5 — timeout et reprise automatique', () => {
 		setSyncBackoffMs([...SYNC_BACKOFF_MS]);
 		syncStore.resetBackoff();
 		syncStore.syncing = false;
+		Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
 	});
 
 	it('apiRequest expire via AbortController avec fake timers', async () => {

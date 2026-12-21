@@ -1,18 +1,21 @@
 <script lang="ts">
 	import { syncStore } from '#lib/stores/sync.svelte';
-	import { listQueue, type QueueItem } from '#lib/offline/queue';
+	import { listQueueForCurrentUser, subscribeQueue, type QueueItem } from '#lib/offline/queue';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 
 	let queue = $state<QueueItem[]>([]);
 
 	async function refresh() {
-		queue = await listQueue();
+		queue = await listQueueForCurrentUser();
 		await syncStore.refresh();
 	}
 
 	$effect(() => {
 		void refresh();
+		return subscribeQueue(() => {
+			void refresh();
+		});
 	});
 </script>
 
