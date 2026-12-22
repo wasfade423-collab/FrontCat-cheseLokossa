@@ -24,7 +24,9 @@
 
 	async function load() {
 		try {
-			evaluations = await api.getEvaluations({ year_id: 2 });
+			const years = await api.getYears();
+			const year = years.find((y) => y.statut === 'ouverte' || y.statut === 'en_deliberation' || y.statut === 'preparee') ?? years.at(-1);
+			evaluations = await api.getEvaluations({ year_id: year?.id });
 		} catch {
 			evaluations = [];
 		}
@@ -49,7 +51,7 @@
 		let grades: Grade[] = [];
 		try {
 			const [res, existing, lock] = await Promise.all([
-				api.getEnrollments({ class_id: auth.user.class_id, year_id: 2 }),
+				api.getEnrollments({ class_id: auth.user.class_id }),
 				api.getEvaluationGrades(evaluationId, auth.user.class_id),
 				api.getClassLock(auth.user.class_id)
 			]);

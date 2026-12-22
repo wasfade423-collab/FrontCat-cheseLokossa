@@ -37,10 +37,15 @@
 		<YearStatusStepper status={year.statut} />
 		<div class="flex flex-wrap gap-2">
 			<Button variant="secondary" onclick={async () => {
-				const res = await api.launchYear(year!.id);
-				year = res.year;
-				launchRecap = { payees: res.reinscriptions_payees, attente: res.reinscriptions_en_attente };
-				ui.toast('Année lancée', 'success');
+				try {
+					const res = await api.launchYear(year!.id);
+					year = res.year;
+					launchRecap = { payees: res.reinscriptions_payees, attente: res.reinscriptions_en_attente };
+					ui.toast('Année lancée', 'success');
+					await load();
+				} catch (e) {
+					ui.toast(e instanceof Error ? e.message : 'Lancement impossible', 'error');
+				}
 			}}>Lancer l'année</Button>
 			<Button variant="secondary" onclick={async () => { year = await api.openDeliberation(year!.id); ui.toast('Délibération ouverte', 'success'); }}>Ouvrir la délibération</Button>
 			<Button disabled={issues.length > 0} onclick={() => (confirmClose = true)}>Clôturer</Button>
@@ -50,7 +55,7 @@
 		</Card>
 		{#if launchRecap}
 			<Card title="Récapitulatif du lancement">
-				<p>{launchRecap.payees} réinscriptions payées, {launchRecap.attente} en attente de paiement</p>
+				<p>{launchRecap.payees} réinscription{launchRecap.payees > 1 ? 's' : ''} payée{launchRecap.payees > 1 ? 's' : ''}, {launchRecap.attente} en attente de paiement</p>
 			</Card>
 		{/if}
 		{#if recap}

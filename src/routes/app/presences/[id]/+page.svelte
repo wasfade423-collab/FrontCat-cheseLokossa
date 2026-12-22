@@ -52,7 +52,7 @@
 		let existing: Attendance[] = [];
 		try {
 			const [res, attendances, lock] = await Promise.all([
-				api.getEnrollments({ class_id: classId, year_id: 2 }),
+				api.getEnrollments({ class_id: classId }),
 				api.getSessionAttendances(sessionId),
 				api.getClassLock(classId)
 			]);

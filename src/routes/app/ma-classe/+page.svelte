@@ -29,9 +29,9 @@
 			loading = false;
 			return;
 		}
-		const res = await api.getEnrollments({ class_id: classId, year_id: 2, q });
+		const res = await api.getEnrollments({ class_id: classId, q });
 		rows = res.data;
-		const results = await api.getResults({ class_id: classId, year_id: 2 });
+		const results = await api.getResults({ class_id: classId });
 		presence = Object.fromEntries(results.map((r) => [r.enrollment_id, r.taux_presence]));
 		moyennes = Object.fromEntries(results.map((r) => [r.enrollment_id, r.moyenne]));
 		loading = false;
