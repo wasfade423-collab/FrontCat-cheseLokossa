@@ -40,7 +40,11 @@
 			<OfflineBanner />
 			<Topbar onmenu={toggleMenu} />
 		</div>
-		<main class="flex-1 {pwa.bannerVisible ? 'pb-40' : 'pb-24'} lg:pb-8">
+		<main
+			class="flex-1 {pwa.bannerVisible
+				? 'pb-[calc(11.5rem+env(safe-area-inset-bottom))]'
+				: 'pb-24'} lg:pb-8"
+		>
 			{#if children}
 				{@render children()}
 			{/if}

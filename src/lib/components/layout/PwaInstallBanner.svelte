@@ -16,7 +16,7 @@
 {#if pwa.bannerVisible}
 	<div
 		class="pointer-events-none fixed inset-x-0 z-[60] px-3 {inApp
-			? 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))] lg:bottom-6'
+			? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6'
 			: 'bottom-[calc(0.75rem+env(safe-area-inset-bottom))]'}"
 		role="dialog"
 		aria-labelledby="pwa-install-title"

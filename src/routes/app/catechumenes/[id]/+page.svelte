@@ -88,11 +88,11 @@
 				classe = cls.find((c) => c.id === enrollment!.class_id) ?? null;
 				site = sites.find((s) => s.id === enrollment!.site_id) ?? null;
 				level = lvls.find((l) => l.id === enrollment!.level_id) ?? null;
+				if (classe?.catechiste_id) {
+					const users = await api.getUsers();
+					catechiste = users.find((u) => u.id === classe?.catechiste_id) ?? null;
+				}
 				if (auth.user?.role !== 'secretaire') {
-					if (classe?.catechiste_id) {
-						const users = await api.getUsers();
-						catechiste = users.find((u) => u.id === classe?.catechiste_id) ?? null;
-					}
 					const results = await api.getResults({ class_id: enrollment.class_id, year_id: enrollment.year_id });
 					result = results.find((r) => r.enrollment_id === enrollment!.id) ?? null;
 					attendances = await api.getAttendances(enrollment.id);
@@ -226,8 +226,7 @@
 						{#if result}
 							<p class="text-sm text-[var(--color-muted)]">
 								Catéchèse {formatPercent(result.taux_presence_catechese, 1)}
-								· Mouvements {result.taux_mouvements == null ? '—' : formatPercent(result.taux_mouvements, 1)}
-								(poids {result.poids_mouvements} %)
+								· Mouvement {result.taux_mouvements == null ? '—' : formatPercent(result.taux_mouvements, 1)}
 								· Global {formatPercent(result.taux_presence, 1)}
 							</p>
 							{#if result.motif_auto}<p class="text-sm text-[var(--color-danger)]">{result.motif_auto}</p>{/if}

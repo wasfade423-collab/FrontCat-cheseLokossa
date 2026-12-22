@@ -159,7 +159,7 @@
 					<p class="text-sm text-[var(--color-muted)]">
 						Catéchèse {formatPercent(r.taux_presence_catechese, 1)}
 						{#if r.taux_mouvements != null}
-							· Mouvements {formatPercent(r.taux_mouvements, 1)} (poids {r.poids_mouvements} %)
+							· Mouvement {formatPercent(r.taux_mouvements, 1)}
 						{/if}
 					</p>
 					<div class="mt-2"><DecisionBadge decision={r.decision_finale} /></div>

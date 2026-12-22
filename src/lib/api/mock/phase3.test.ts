@@ -217,4 +217,76 @@ describe('Phase 3 — inscriptions et paiements', () => {
 		const enr = getDb().enrollments.find((e) => e.id === fresh.enrollment.id)!;
 		expect(enr.statut).toBe('en_attente_paiement');
 	});
+
+	it('n’autorise plus l’annulation secrétaire dès qu’une présence existe', async () => {
+		await login('secretaire1');
+		const listed = await mockApi.getPaiements({ per_page: 20, statut: 'valide' });
+		const blocked = listed.data.find((p) => p.annulation_secretaire_possible === false);
+		const allowed = listed.data.find((p) => p.annulation_secretaire_possible === true);
+		expect(blocked).toBeTruthy();
+		expect(allowed || listed.data.length).toBeTruthy();
+	});
+
+	it('affiche le reçu avec une date française et sans répéter le nom de la paroisse', async () => {
+		await login('secretaire1');
+		const paiement = getDb().paiements.find((p) => p.site_id === 1 && p.statut === 'valide')!;
+		const html = await (await mockApi.downloadRecu(paiement.id)).text();
+		expect(html).toContain('Paroisse Saint-Joseph');
+		expect(html).not.toContain('Paroisse Saint-Joseph · Paroisse Saint-Joseph');
+		expect(html).toMatch(/\d{2}\/\d{2}\/\d{4}/);
+		expect(html).not.toContain(paiement.date_paiement);
+	});
+
+	it('exporte les paiements et les dérogations en CSV, et le QR de carte n’encode que l’identifiant', async () => {
+		await login('secretaire1');
+		const paiementsCsv = await (await mockApi.exportPaiementsCsv({})).text();
+		expect(paiementsCsv.split('\n')[0]).toContain('numero_recu');
+		expect(paiementsCsv).toContain('INS-');
+		const derogCsv = await (await mockApi.exportDerogationsCsv()).text();
+		expect(derogCsv.split('\n')[0]).toContain('catechumene');
+		expect(derogCsv).toContain('en_attente');
+		const paidCard = getDb().paiements.find((p) => p.paye_carte && p.statut === 'valide')!;
+		const carte = await (await mockApi.downloadCarte(paidCard.catechumene_id)).text();
+		const cat = getDb().catechumenes.find((c) => c.id === paidCard.catechumene_id)!;
+		expect(carte).toContain(cat.identifiant);
+		expect(carte).not.toMatch(/FCFA|montant/i);
+	});
+
+	it('clôture l’année de démo, masque les réinscriptions puis les réaffiche après paiement', async () => {
+		await login('cure');
+		const issues = await mockApi.closureCheck(2);
+		expect(issues).toEqual([]);
+		await mockApi.openDeliberation(2);
+		const recap = await mockApi.closeYear(2);
+		expect(recap.promus + recap.maintenus + recap.archives).toBeGreaterThan(0);
+		const next = getDb().enrollments.filter((e) => e.year_id === 3);
+		expect(next.length).toBeGreaterThan(0);
+		expect(next.every((e) => e.statut === 'en_attente_paiement')).toBe(true);
+
+		const catechiste = getDb().users.find((u) => u.identifiant === 'catechiste1')!;
+		await login('catechiste1', false);
+		const hidden = await mockApi.getEnrollments({ class_id: catechiste.class_id!, per_page: 200 });
+		expect(hidden.data.every((e) => e.statut === 'active')).toBe(true);
+		expect(hidden.data.some((e) => next.some((n) => n.id === e.id))).toBe(false);
+
+		await login('secretaire1', false);
+		const pending = next.find((e) => e.class_id === catechiste.class_id)!;
+		expect(pending).toBeTruthy();
+		await mockApi.createReinscription({
+			enrollment_id: pending.id,
+			paye_inscription: true,
+			paye_carte: false,
+			mode: 'especes',
+			date_paiement: '2027-09-14'
+		});
+
+		await login('catechiste1', false);
+		const visible = await mockApi.getEnrollments({ class_id: catechiste.class_id!, per_page: 200 });
+		expect(visible.data.some((e) => e.id === pending.id && e.statut === 'active')).toBe(true);
+
+		await login('cure', false);
+		const launched = await mockApi.launchYear(3);
+		expect(launched.reinscriptions_payees).toBeGreaterThan(0);
+		expect(launched.reinscriptions_en_attente).toBeGreaterThan(0);
+	});
 });

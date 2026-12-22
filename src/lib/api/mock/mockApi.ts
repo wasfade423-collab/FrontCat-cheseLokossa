@@ -351,13 +351,16 @@ function findOrCreateClass(
 	if (cls) return cls;
 	const level = db.levels.find((l) => l.id === levelId)!;
 	const site = db.sites.find((s) => s.id === siteId)!;
+	const previous = db.classes.find(
+		(c) => c.year_id !== yearId && c.level_id === levelId && c.site_id === siteId
+	);
 	cls = {
 		id: db.nextIds.class++,
 		year_id: yearId,
 		level_id: levelId,
 		site_id: siteId,
 		nom: `${level.libelle} — ${site.nom}`,
-		catechiste_id: null,
+		catechiste_id: previous?.catechiste_id ?? null,
 		effectif: 0
 	};
 	db.classes.push(cls);
@@ -768,6 +771,17 @@ export const mockApi: Api = {
 		}
 
 		year.statut = 'cloturee';
+		if (nextYear) {
+			for (const u of db.users.filter((x) => x.role === 'catechiste')) {
+				const nextCls = db.classes.find(
+					(c) => c.year_id === nextYear.id && c.catechiste_id === u.id
+				);
+				if (nextCls) {
+					u.class_id = nextCls.id;
+					u.site_id = nextCls.site_id;
+				}
+			}
+		}
 		refreshEffectifs(db);
 		audit(db, user, 'year.close', year.libelle);
 		await saveDb();

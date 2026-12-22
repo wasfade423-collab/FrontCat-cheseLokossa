@@ -272,5 +272,104 @@ export function seedPhase3(db: DemoDb, rand: () => number): void {
 	});
 	grantedEnr.paiement_id = grantedPay.id;
 
+	prepareClosureDemo(db);
 	refreshEffectifs(db);
+}
+
+function prepareClosureDemo(db: DemoDb): void {
+	const active = db.enrollments.filter((e) => e.year_id === 2 && e.statut === 'active');
+
+	for (const session of db.sessions) {
+		const cls = db.classes.find((c) => c.id === session.class_id);
+		if (!cls || cls.year_id !== 2) continue;
+		const classEnrs = active.filter((e) => e.class_id === session.class_id);
+		const current = db.attendances[session.id] ?? [];
+		for (const e of classEnrs) {
+			if (!current.some((a) => a.enrollment_id === e.id)) {
+				current.push({ enrollment_id: e.id, statut: 'present', motif: null });
+			}
+		}
+		db.attendances[session.id] = current;
+		session.presences_saisies = true;
+	}
+
+	for (const ev of db.evaluations.filter((e) => e.year_id === 2)) {
+		const grades = db.grades[ev.id] ?? [];
+		for (const e of active.filter((enr) => ev.level_ids.includes(enr.level_id))) {
+			if (!grades.some((g) => g.enrollment_id === e.id && (g.absent || g.note !== null))) {
+				grades.push({ enrollment_id: e.id, note: 12, absent: false });
+			}
+		}
+		db.grades[ev.id] = grades;
+		ev.notes_saisies = grades.filter((g) => g.absent || g.note !== null).length;
+		ev.notes_total = active.filter((e) => ev.level_ids.includes(e.level_id)).length;
+	}
+
+	db.validations = db.classes
+		.filter((c) => c.year_id === 2)
+		.map((c, i) => ({
+			scope: 'classe' as const,
+			id: c.id,
+			year_id: 2,
+			validated_at: '2026-12-18T10:00:00Z',
+			user_id: 1 + (i % 2)
+		}));
+
+	for (const ev of db.evenements.filter((e) => e.year_id === 2 && e.est_retraite && !e.annule)) {
+		const concerned = active.filter(
+			(e) =>
+				(ev.portee.paroisse || ev.portee.site_ids.length === 0 || ev.portee.site_ids.includes(e.site_id)) &&
+				(ev.portee.level_ids.length === 0 || ev.portee.level_ids.includes(e.level_id))
+		);
+		const presences = db.evenementPresences[ev.id] ?? [];
+		for (const e of concerned) {
+			if (!presences.some((p) => p.enrollment_id === e.id)) {
+				presences.push({
+					evenement_id: ev.id,
+					enrollment_id: e.id,
+					statut: 'present',
+					motif: null
+				});
+			}
+		}
+		db.evenementPresences[ev.id] = presences;
+	}
+
+	if (!db.years.some((y) => y.id === 3)) {
+		db.years.push({
+			id: 3,
+			libelle: '2027-2028',
+			date_debut: '2027-09-13',
+			date_fin: '2028-06-30',
+			statut: 'preparee'
+		});
+	}
+	db.yearSettings[3] = (db.yearSettings[2] ?? []).map((s) => ({ ...s }));
+	db.yearSettingsMeta[3] = {
+		fige_le: null,
+		repris_de: '2026-2027',
+		poids_mouvements: db.yearSettingsMeta[2]?.poids_mouvements ?? 10
+	};
+	db.tarifs[3] = {
+		year_id: 3,
+		frais_inscription: db.tarifs[2]?.frais_inscription ?? 5000,
+		frais_carte: db.tarifs[2]?.frais_carte ?? 1000,
+		repris_de_year_id: 2,
+		repris_de_libelle: '2026-2027'
+	};
+	for (const current of db.classes.filter((c) => c.year_id === 2)) {
+		if (db.classes.some((c) => c.year_id === 3 && c.site_id === current.site_id && c.level_id === current.level_id)) {
+			continue;
+		}
+		db.classes.push({
+			id: db.nextIds.class++,
+			year_id: 3,
+			level_id: current.level_id,
+			site_id: current.site_id,
+			nom: current.nom.replace('2026-2027', '2027-2028'),
+			catechiste_id: current.catechiste_id,
+			effectif: 0
+		});
+	}
+	db.nextIds.year = Math.max(db.nextIds.year, 4);
 }

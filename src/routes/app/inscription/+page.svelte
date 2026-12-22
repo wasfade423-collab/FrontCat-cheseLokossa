@@ -13,7 +13,7 @@
 	let date_naissance = $state('');
 	let lieu_naissance = $state('Cotonou');
 	let sexe = $state<'M' | 'F'>('M');
-	let est_baptise = $state(true);
+	let est_baptise = $state<boolean | null>(null);
 	let date_bapteme = $state('');
 	let paroisse_bapteme = $state('Paroisse Saint-Joseph');
 	let photo = $state('');
@@ -70,6 +70,10 @@
 				ui.toast('Renseignez le nom, les prénoms et la date de naissance', 'error');
 				return;
 			}
+			if (est_baptise === null) {
+				ui.toast('Indiquez si le catéchumène est baptisé', 'error');
+				return;
+			}
 			dup = await api.checkDuplicate(nom, date_naissance);
 			if (dup && !force) {
 				ui.toast('Cette personne existe déjà. Voulez-vous la réinscrire ?', 'warning');
@@ -107,7 +111,7 @@
 					date_naissance,
 					lieu_naissance,
 					sexe,
-					est_baptise,
+					est_baptise: est_baptise === true,
 					date_bapteme: date_bapteme || undefined,
 					paroisse_bapteme: paroisse_bapteme || undefined,
 					photo: photo || undefined
@@ -154,6 +158,7 @@
 		pTel = '';
 		payeCarte = true;
 		derogation = false;
+		est_baptise = null;
 	}
 
 	$effect(() => {
@@ -214,8 +219,12 @@
 					<Input label="Date de naissance" type="date" bind:value={date_naissance} required />
 					<Input label="Lieu de naissance" bind:value={lieu_naissance} required />
 					<Select label="Sexe" bind:value={sexe} options={[{ value: 'M', label: 'Masculin' }, { value: 'F', label: 'Féminin' }]} />
-					<label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={est_baptise} class="h-5 w-5" /> Baptisé</label>
-					{#if est_baptise}
+					<fieldset class="space-y-2">
+						<legend class="text-sm font-medium">Baptême</legend>
+						<label class="flex items-center gap-2 text-sm"><input type="radio" name="bapteme" checked={est_baptise === true} onchange={() => (est_baptise = true)} class="h-5 w-5" /> Baptisé</label>
+						<label class="flex items-center gap-2 text-sm"><input type="radio" name="bapteme" checked={est_baptise === false} onchange={() => (est_baptise = false)} class="h-5 w-5" /> Non baptisé</label>
+					</fieldset>
+					{#if est_baptise === true}
 						<Input label="Date de baptême" type="date" bind:value={date_bapteme} />
 						<Input label="Paroisse de baptême" bind:value={paroisse_bapteme} />
 					{/if}

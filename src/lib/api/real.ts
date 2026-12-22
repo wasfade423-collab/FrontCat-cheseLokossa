@@ -614,6 +614,8 @@ export const realApi: Api = {
 			query: { year_id: params?.year_id, site_id: params?.site_id }
 		}),
 
+	exportDerogationsCsv: () => apiRequestBlob('/exports/derogations.csv'),
+
 	getSecretaireDashboard: () => apiRequest<SecretaireDashboard>('/dashboards/secretaire'),
 
 	getStatutPaiement: (catechumeneId) =>

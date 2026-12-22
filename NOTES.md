@@ -61,6 +61,10 @@ Mot de passe commun : `Demo1234`.
 - Le statut de paiement famille est exposé par `GET /paiements/statut`.
 - Le QR de la carte encode uniquement l’identifiant `kt…`. En démo, l’image QR est générée côté document HTML.
 - `POST /catechumens` reste disponible pour le curé / l’admin en secours, mais renvoie 403 pour un catéchiste. Le parcours nominal passe par `POST /inscriptions`.
+- Le baptême n’est plus précoché à l’inscription : le secrétaire doit choisir explicitement « Baptisé » ou « Non baptisé ».
+- Pour démontrer la clôture, le seed de démo complète les présences, notes, validations et retraites de 2026-2027 et prépare l’année 2027-2028. Les contrôles réels de clôture restent inchangés.
+- Après clôture, le catéchiste est rattaché à sa classe de l’année suivante afin de constater qu’un élève réinscrit réapparaît après paiement.
+- Le QR de la carte encode uniquement l’identifiant du catéchumène (`kt…`), sans montant ni donnée de paiement.
 
 ## Feuille de route de test (Phase 3)
 

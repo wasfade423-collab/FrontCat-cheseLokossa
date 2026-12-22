@@ -13,7 +13,10 @@
 	let confirmClose = $state(false);
 	async function load() {
 		const years = await api.getYears();
-		year = years.find((y) => y.id === 2) || years.at(-1)!;
+		year =
+			years.find((y) => y.statut === 'ouverte' || y.statut === 'en_deliberation') ||
+			years.find((y) => y.statut === 'preparee') ||
+			years.at(-1)!;
 		issues = await api.closureCheck(year.id);
 	}
 	async function close() {

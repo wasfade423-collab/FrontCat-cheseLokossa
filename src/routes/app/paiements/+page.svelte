@@ -145,8 +145,12 @@
 								{#if auth.user?.role === 'secretaire'}
 									<Button variant="secondary" onclick={async () => openBlob(await api.downloadFicheAcces(p.id))}>Fiche</Button>
 								{/if}
-								{#if (canCancel || canCorrect) && p.statut === 'valide'}
+								{#if canCorrect && p.statut === 'valide'}
 									<Button variant="danger" onclick={() => { cancelId = p.id; cancelOpen = true; }}>Annuler</Button>
+								{:else if canCancel && p.statut === 'valide' && p.annulation_secretaire_possible}
+									<Button variant="danger" onclick={() => { cancelId = p.id; cancelOpen = true; }}>Annuler</Button>
+								{:else if canCancel && p.statut === 'valide'}
+									<p class="max-w-xs text-xs text-[var(--color-muted)]">Annulation impossible : une présence ou une note a déjà été saisie. La correction revient au curé.</p>
 								{/if}
 							</div>
 						</div>

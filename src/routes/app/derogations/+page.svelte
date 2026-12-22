@@ -50,7 +50,7 @@
 <div class="page space-y-4">
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<h1 class="font-serif text-2xl text-[var(--color-primary)]">Dérogations</h1>
-		<Button variant="secondary" onclick={async () => downloadBlob(await api.exportPaiementsCsv({}), 'derogations.csv')}>Exporter</Button>
+		<Button variant="secondary" onclick={async () => downloadBlob(await api.exportDerogationsCsv(), 'derogations.csv')}>Exporter</Button>
 	</div>
 	{#if loading}
 		<Skeleton class="h-40" />

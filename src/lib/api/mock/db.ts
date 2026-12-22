@@ -33,7 +33,7 @@ import type {
 import { seedPhase2 } from './seed-phase2';
 import { seedPhase3 } from './seed-phase3';
 
-export const DB_KEY = 'catechese-demo-db-v6';
+export const DB_KEY = 'catechese-demo-db-v7';
 
 export interface DeliberationRecord {
 	decision_comite: Decision | null;

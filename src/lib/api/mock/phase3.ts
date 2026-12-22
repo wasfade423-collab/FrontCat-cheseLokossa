@@ -77,6 +77,20 @@ function formatFcfa(n: number): string {
 	return `${Math.round(n).toLocaleString('fr-FR')} FCFA`;
 }
 
+function formatDateFr(iso?: string | null): string {
+	if (!iso) return '—';
+	const [y, m, d] = iso.slice(0, 10).split('-');
+	if (!y || !m || !d) return iso;
+	return `${d}/${m}/${y}`;
+}
+
+function receiptSiteLabel(siteNom?: string, estParoisse?: boolean): string {
+	if (!siteNom || estParoisse || siteNom === 'Paroisse Saint-Joseph') {
+		return 'Paroisse Saint-Joseph';
+	}
+	return `Paroisse Saint-Joseph · ${siteNom}`;
+}
+
 function labelMode(mode: string): string {
 	if (mode === 'especes') return 'Espèces';
 	if (mode === 'mobile_money') return 'Mobile money';
@@ -124,7 +138,8 @@ function enrichPaiement(db: DemoDb, p: Paiement): Paiement {
 		catechumene_prenoms: cat?.prenoms,
 		catechumene_identifiant: cat?.identifiant,
 		site_nom: site?.nom,
-		classe_nom: cls?.nom
+		classe_nom: cls?.nom,
+		annulation_secretaire_possible: p.statut === 'valide' && !hasPedagogy(db, p.enrollment_id)
 	};
 }
 
@@ -716,12 +731,12 @@ export function createPhase3Api(ctx: MockCtx) {
 			const year = db.years.find((y) => y.id === paiement.year_id);
 			return htmlBlob(
 				'Reçu de paiement',
-				`<p class="meta">Paroisse Saint-Joseph · ${escapeHtml(site?.nom ?? '')}</p>
+				`<p class="meta">${escapeHtml(receiptSiteLabel(site?.nom, site?.est_paroisse))}</p>
 				<h1>Reçu de paiement</h1>
 				<p>N° ${escapeHtml(paiement.numero_recu)}</p>
 				<p>Code d’inscription : <strong>${escapeHtml(paiement.code_inscription)}</strong></p>
 				<p>${escapeHtml(cat.prenoms)} ${escapeHtml(cat.nom)} · ${escapeHtml(cat.identifiant)}</p>
-				<p class="meta">Année ${escapeHtml(year?.libelle ?? '')} · ${escapeHtml(paiement.date_paiement)}</p>
+				<p class="meta">Année ${escapeHtml(year?.libelle ?? '')} · ${escapeHtml(formatDateFr(paiement.date_paiement))}</p>
 				<table>
 					<tr><th>Inscription</th><td>${paiement.paye_inscription ? formatFcfa(paiement.montant_inscription) : '—'}</td></tr>
 					<tr><th>Carte</th><td>${paiement.paye_carte ? formatFcfa(paiement.montant_carte) : '—'}</td></tr>
@@ -943,6 +958,23 @@ export function createPhase3Api(ctx: MockCtx) {
 					const site = db.sites.find((s) => s.id === p.site_id);
 					return `${p.id};${p.numero_recu};${p.code_inscription};${p.type};${p.statut};${p.date_paiement};${site?.nom ?? ''};${cat?.nom ?? ''};${cat?.prenoms ?? ''};${p.montant_inscription};${p.montant_carte};${p.montant_total};${p.mode}`;
 				})
+				.join('\n');
+			return new Blob([header + lines], { type: 'text/csv;charset=utf-8' });
+		},
+
+		async exportDerogationsCsv(): Promise<Blob> {
+			await ctx.delay();
+			const db = await ctx.ready();
+			const user = ctx.requireUser(db);
+			if (user.role !== 'cure' && user.role !== 'secretaire' && user.role !== 'admin') {
+				throw new ApiClientError(403, 'Accès refusé');
+			}
+			const header = 'id;catechumene;site;type;statut;date_demande;motif\n';
+			const lines = db.derogations
+				.map(
+					(d) =>
+						`${d.id};${d.catechumene_nom};${d.site_nom ?? ''};${d.type};${d.statut};${d.date_demande};${d.motif_decision ?? ''}`
+				)
 				.join('\n');
 			return new Blob([header + lines], { type: 'text/csv;charset=utf-8' });
 		},

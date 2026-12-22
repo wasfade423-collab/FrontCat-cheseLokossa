@@ -742,6 +742,8 @@ export interface Paiement {
 	catechumene_identifiant?: string;
 	site_nom?: string;
 	classe_nom?: string;
+	/** Faux si une présence ou une note existe déjà : le secrétaire ne peut plus annuler. */
+	annulation_secretaire_possible?: boolean;
 }
 
 /** Vue catéchiste / responsable local : jamais de montants. */
@@ -1139,6 +1141,7 @@ export interface Api {
 	getPaiementsDashboard(): Promise<PaiementsDashboard>;
 	getDirecteurPaiementsTotaux(): Promise<DirecteurPaiementsTotaux>;
 	exportPaiementsCsv(params?: { year_id?: number; site_id?: number }): Promise<Blob>;
+	exportDerogationsCsv(): Promise<Blob>;
 	getSecretaireDashboard(): Promise<SecretaireDashboard>;
 	getStatutPaiement(catechumeneId?: number): Promise<StatutPaiementFamille>;
 	downloadCarte(catechumeneId: number): Promise<Blob>;
