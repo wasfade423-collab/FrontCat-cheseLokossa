@@ -135,6 +135,16 @@
 		void sessionId;
 		void load();
 	});
+
+	$effect(() => {
+		void syncStore.pending;
+		void syncStore.syncing;
+		if (loading) return;
+		void listQueue().then((queue) => {
+			const merged = mergePendingAttendances([], queue, auth.user?.id ?? null, sessionId);
+			pendingLabel = merged.pending ? pendingBadge(merged.pending) : null;
+		});
+	});
 </script>
 
 <div class="page space-y-4">
