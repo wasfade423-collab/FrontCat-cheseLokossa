@@ -77,6 +77,20 @@ function formatFcfa(n: number): string {
 	return `${Math.round(n).toLocaleString('fr-FR')} FCFA`;
 }
 
+function labelMode(mode: string): string {
+	if (mode === 'especes') return 'Espèces';
+	if (mode === 'mobile_money') return 'Mobile money';
+	if (mode === 'derogation') return 'Dérogation';
+	return 'Autre';
+}
+
+function labelStatut(statut: string): string {
+	if (statut === 'valide') return 'Validé';
+	if (statut === 'en_attente') return 'En attente';
+	if (statut === 'annule') return 'Annulé';
+	return 'Échoué';
+}
+
 function refreshEffectifs(db: DemoDb): void {
 	for (const cls of db.classes) {
 		cls.effectif = getStoredEnrollments(db).filter(
@@ -499,6 +513,20 @@ export function createPhase3Api(ctx: MockCtx) {
 				db.derogations.push(demande);
 			} else {
 				stored.statut = 'active';
+				for (const d of db.derogations) {
+					if (d.enrollment_id === stored.id && d.statut === 'en_attente') {
+						d.statut = 'refusee';
+						d.motif_decision = 'Paiement encaissé au secrétariat';
+						d.decidee_par = user.id;
+						d.date_decision = data.date_paiement;
+					}
+				}
+				for (const p of db.paiements) {
+					if (p.enrollment_id === stored.id && p.id !== paiement.id && p.statut === 'en_attente') {
+						p.statut = 'annule';
+						p.motif = 'Remplacé par un paiement au secrétariat';
+					}
+				}
 			}
 
 			const account = catechumeneAccount(db, catechumene);
@@ -698,8 +726,8 @@ export function createPhase3Api(ctx: MockCtx) {
 					<tr><th>Inscription</th><td>${paiement.paye_inscription ? formatFcfa(paiement.montant_inscription) : '—'}</td></tr>
 					<tr><th>Carte</th><td>${paiement.paye_carte ? formatFcfa(paiement.montant_carte) : '—'}</td></tr>
 					<tr><th>Total</th><td><strong>${formatFcfa(paiement.montant_total)}</strong></td></tr>
-					<tr><th>Mode</th><td>${escapeHtml(paiement.mode)}</td></tr>
-					<tr><th>Statut</th><td>${escapeHtml(paiement.statut)}</td></tr>
+					<tr><th>Mode</th><td>${escapeHtml(labelMode(paiement.mode))}</td></tr>
+					<tr><th>Statut</th><td>${escapeHtml(labelStatut(paiement.statut))}</td></tr>
 				</table>
 				<p class="meta">Document généré en mode démo.</p>`
 			);

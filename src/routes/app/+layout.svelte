@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import AppShell from '#lib/components/layout/AppShell.svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -13,19 +14,29 @@
 	let { children }: LayoutProps = $props();
 	let evalModal = $state(false);
 	let eventModal = $state(false);
+	let lastDenied = '';
 	$effect(() => {
 		if (!auth.ready) return;
 		if (!auth.user) { goto('/login'); return; }
 		if (auth.user.must_change_password) { goto('/change-password'); return; }
 		const path = page.url.pathname;
+		const role = auth.user.role;
 		if (path === '/app/catechumene/nouveau' || path.startsWith('/app/catechumene/nouveau')) {
-			ui.toast('Action réservée au secrétariat', 'warning');
-			goto(homePathForRole(auth.user.role));
+			if (lastDenied !== path) {
+				lastDenied = path;
+				untrack(() => ui.toast('Action réservée au secrétariat', 'warning'));
+			}
+			goto(homePathForRole(role));
 			return;
 		}
-		if (!can(auth.user.role, path, auth.user)) {
-			ui.toast('Accès non autorisé pour votre rôle', 'warning');
-			goto(homePathForRole(auth.user.role));
+		if (!can(role, path, auth.user)) {
+			if (lastDenied !== path) {
+				lastDenied = path;
+				untrack(() => ui.toast('Accès non autorisé pour votre rôle', 'warning'));
+			}
+			goto(homePathForRole(role));
+		} else {
+			lastDenied = '';
 		}
 	});
 	$effect(() => {

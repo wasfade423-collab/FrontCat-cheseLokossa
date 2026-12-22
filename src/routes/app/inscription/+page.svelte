@@ -160,9 +160,16 @@
 		void init();
 	});
 	$effect(() => {
-		void siteId;
-		void levelId;
-		void refreshClasse();
+		const site = Number(siteId);
+		const level = Number(levelId);
+		void (async () => {
+			const years = await api.getYears();
+			const year = years.find((y) => y.statut === 'ouverte') ?? years.at(-1)!;
+			const classes = await api.getClasses({ year_id: year.id, site_id: site, level_id: level });
+			if (Number(siteId) === site && Number(levelId) === level) {
+				classeNom = classes[0]?.nom ?? 'Aucune classe pour ce site et ce niveau';
+			}
+		})();
 	});
 </script>
 

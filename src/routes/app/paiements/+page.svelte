@@ -32,6 +32,12 @@
 	const isDirecteur = $derived(auth.user?.role === 'directeur');
 	const canCancel = $derived(auth.user?.role === 'secretaire');
 	const canCorrect = $derived(auth.user?.role === 'cure');
+	function labelType(t: string) {
+		return t === 'inscription' ? 'Inscription' : t === 'reinscription' ? 'Réinscription' : 'Dérogation';
+	}
+	function labelStatut(s: string) {
+		return s === 'valide' ? 'Validé' : s === 'en_attente' ? 'En attente' : s === 'annule' ? 'Annulé' : 'Échoué';
+	}
 
 	async function load() {
 		loading = true;
@@ -132,7 +138,7 @@
 							<div>
 								<p class="font-semibold">{p.catechumene_prenoms} {p.catechumene_nom}</p>
 								<p class="text-sm text-[var(--color-muted)]">{p.numero_recu} · {p.code_inscription} · {formatDate(p.date_paiement)}</p>
-								<p class="text-sm">{p.site_nom} · {p.type} · {p.statut} · {formatFcfa(p.montant_total)}</p>
+								<p class="text-sm">{p.site_nom} · {labelType(p.type)} · {labelStatut(p.statut)} · {formatFcfa(p.montant_total)}</p>
 							</div>
 							<div class="flex flex-wrap gap-2">
 								<Button variant="secondary" onclick={async () => openBlob(await api.downloadRecu(p.id))}>Reçu</Button>

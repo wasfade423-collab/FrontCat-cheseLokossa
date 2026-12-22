@@ -8,8 +8,12 @@ export function isUnauthorizedError(err: unknown): boolean {
 	return err instanceof ApiClientError && err.status === 401;
 }
 
+function plainUser(user: User): User {
+	return JSON.parse(JSON.stringify(user)) as User;
+}
+
 async function persistUser(user: User | null): Promise<void> {
-	if (user) await set(USER_KEY, user);
+	if (user) await set(USER_KEY, plainUser(user));
 	else await del(USER_KEY);
 }
 

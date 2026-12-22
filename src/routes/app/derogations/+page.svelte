@@ -60,7 +60,7 @@
 		{#each rows as d (d.id)}
 			<Card>
 				<p class="font-semibold">{d.catechumene_nom}</p>
-				<p class="text-sm text-[var(--color-muted)]">{d.site_nom} · {d.type} · {formatDate(d.date_demande)} · {d.statut}</p>
+				<p class="text-sm text-[var(--color-muted)]">{d.site_nom} · {d.type === 'inscription' ? 'Inscription' : 'Réinscription'} · {formatDate(d.date_demande)} · {d.statut === 'en_attente' ? 'En attente' : d.statut === 'accordee' ? 'Accordée' : 'Refusée'}</p>
 				{#if d.motif_decision}<p class="mt-1 text-sm">Motif : {d.motif_decision}</p>{/if}
 				{#if d.statut === 'en_attente'}
 					<div class="mt-3 flex gap-2">

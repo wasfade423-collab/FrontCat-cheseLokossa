@@ -103,6 +103,21 @@ describe('Phase 3 — inscriptions et paiements', () => {
 		expect(result.paiement.code_inscription).toMatch(/^INS-2026-\d{6}-[A-Z0-9]{4}$/);
 	});
 
+	it('clôt une dérogation en attente lorsque le secrétaire encaisse la réinscription', async () => {
+		await login('secretaire1');
+		const pendingDerog = getDb().derogations.find((d) => d.statut === 'en_attente')!;
+		await mockApi.createReinscription({
+			enrollment_id: pendingDerog.enrollment_id,
+			paye_inscription: true,
+			paye_carte: false,
+			mode: 'especes',
+			date_paiement: '2026-12-22'
+		});
+		const updated = getDb().derogations.find((d) => d.id === pendingDerog.id)!;
+		expect(updated.statut).toBe('refusee');
+		expect(getDb().enrollments.find((e) => e.id === pendingDerog.enrollment_id)?.statut).toBe('active');
+	});
+
 	it('laisse l’inscription en attente lors d’une demande de dérogation puis l’active si le curé accorde', async () => {
 		await login('secretaire1');
 		const created = await mockApi.createInscription({
