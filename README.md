@@ -48,6 +48,7 @@ Mot de passe commun : `Demo1234`
 | Parent | `parent2` |
 | Responsable Chorale (Sainte-Anne) | `mouv1` |
 | Responsable Lecteurs | `mouv2` |
+| Secrétaire | `secretaire1` |
 
 ## Côté Laravel (API réelle)
 

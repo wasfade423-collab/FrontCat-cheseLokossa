@@ -5,7 +5,7 @@ import { del } from 'idb-keyval';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, USE_MOCK } from '#lib/api';
 import { mockApi, setMockToken } from '#lib/api/mock/mockApi';
-import { resetDb } from '#lib/api/mock/db';
+import { getDb, resetDb } from '#lib/api/mock/db';
 import { persistThenSync } from './save';
 import { setNetworkProbe } from './network';
 import { bindQueueUser, listQueue, syncAll } from './queue';
@@ -26,6 +26,11 @@ async function loginAs(identifiant: string) {
 	auth.user = res.user;
 	auth.token = res.token;
 	bindQueueUser(() => auth.user?.id ?? null);
+	if (res.user.class_id) {
+		getDb().validations = getDb().validations.filter(
+			(v) => !(v.scope === 'classe' && v.id === res.user.class_id)
+		);
+	}
 	return res.user;
 }
 

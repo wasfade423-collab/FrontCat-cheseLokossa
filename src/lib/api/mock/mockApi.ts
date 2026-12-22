@@ -45,7 +45,8 @@ import type {
 	ValidationRecord,
 	Year,
 	YearSettings,
-	NotificationPreferences
+	NotificationPreferences,
+	LaunchYearResult
 } from '../types';
 import {
 	getDb,
@@ -67,6 +68,12 @@ import {
 } from './presence';
 import { notifyAbsence, notifyParentsOfType, prefsFor } from './notify';
 import { createPhase2Api, mouvementsGeres } from './phase2';
+import {
+	createPhase3Api,
+	enrollmentVisibleTo,
+	ensureTarifs,
+	launchYearPaymentRecap
+} from './phase3';
 
 let currentToken: string | null = null;
 
@@ -320,7 +327,7 @@ ${body}
 function refreshEffectifs(db: DemoDb): void {
 	for (const cls of db.classes) {
 		cls.effectif = getStoredEnrollments(db).filter(
-			(e) => e.class_id === cls.id && e.statut !== 'archivee'
+			(e) => e.class_id === cls.id && e.statut === 'active'
 		).length;
 	}
 }
@@ -344,13 +351,16 @@ function findOrCreateClass(
 	if (cls) return cls;
 	const level = db.levels.find((l) => l.id === levelId)!;
 	const site = db.sites.find((s) => s.id === siteId)!;
+	const previous = db.classes.find(
+		(c) => c.year_id !== yearId && c.level_id === levelId && c.site_id === siteId
+	);
 	cls = {
 		id: db.nextIds.class++,
 		year_id: yearId,
 		level_id: levelId,
 		site_id: siteId,
 		nom: `${level.libelle} — ${site.nom}`,
-		catechiste_id: null,
+		catechiste_id: previous?.catechiste_id ?? null,
 		effectif: 0
 	};
 	db.classes.push(cls);
@@ -502,6 +512,7 @@ export const mockApi: Api = {
 				? (db.yearSettingsMeta[prev.id]?.poids_mouvements ?? 10)
 				: 10
 		};
+		ensureTarifs(db, year.id);
 		audit(db, user, 'year.create', year.libelle);
 		await saveDb();
 		return { ...year };
@@ -519,7 +530,8 @@ export const mockApi: Api = {
 			levels: levels.map((l) => ({ ...l, evaluations_coefs: l.evaluations_coefs ? { ...l.evaluations_coefs } : undefined })),
 			poids_mouvements: meta.poids_mouvements ?? 10,
 			fige_le: meta.fige_le ?? null,
-			repris_de: meta.repris_de ?? null
+			repris_de: meta.repris_de ?? null,
+			tarifs: { ...ensureTarifs(db, yearId) }
 		};
 	},
 
@@ -550,7 +562,7 @@ export const mockApi: Api = {
 		return mockApi.getYearSettings(yearId);
 	},
 
-	async launchYear(yearId): Promise<Year> {
+	async launchYear(yearId): Promise<LaunchYearResult> {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
@@ -567,12 +579,18 @@ export const mockApi: Api = {
 		};
 		const poids = db.yearSettingsMeta[yearId]?.poids_mouvements ?? 10;
 		for (const e of getStoredEnrollments(db).filter((x) => x.year_id === yearId)) {
-			if (e.statut === 'previsionnelle') e.statut = 'active';
 			e.poids_mouvements = poids;
 		}
-		audit(db, user, 'year.launch', year.libelle);
+		refreshEffectifs(db);
+		const recap = launchYearPaymentRecap(db, yearId);
+		audit(
+			db,
+			user,
+			'year.launch',
+			`${year.libelle} · ${recap.reinscriptions_payees} réinscriptions payées, ${recap.reinscriptions_en_attente} en attente`
+		);
 		await saveDb();
-		return { ...year };
+		return { year: { ...year }, ...recap };
 	},
 
 	async openDeliberation(yearId): Promise<Year> {
@@ -723,7 +741,7 @@ export const mockApi: Api = {
 							year_id: nextYear.id,
 							level_id: nextLevelId,
 							site_id: e.site_id,
-							statut: 'previsionnelle',
+							statut: 'en_attente_paiement',
 							seuil_moyenne: settings?.seuil_moyenne ?? 10,
 							seuil_presence: settings?.seuil_presence ?? 75,
 							poids_mouvements: db.yearSettingsMeta[nextYear.id]?.poids_mouvements ?? 10
@@ -743,7 +761,7 @@ export const mockApi: Api = {
 						year_id: nextYear.id,
 						level_id: e.level_id,
 						site_id: e.site_id,
-						statut: 'previsionnelle',
+						statut: 'en_attente_paiement',
 						seuil_moyenne: settings?.seuil_moyenne ?? 10,
 						seuil_presence: settings?.seuil_presence ?? 75,
 						poids_mouvements: db.yearSettingsMeta[nextYear.id]?.poids_mouvements ?? 10
@@ -752,7 +770,50 @@ export const mockApi: Api = {
 			}
 		}
 
+		if (nextYear) {
+			const pendingClosed = getStoredEnrollments(db).filter(
+				(e) => e.year_id === yearId && e.statut === 'en_attente_paiement'
+			);
+			for (const e of pendingClosed) {
+				const already = getStoredEnrollments(db).some(
+					(n) => n.catechumene_id === e.catechumene_id && n.year_id === nextYear.id
+				);
+				if (!already) {
+					const cls = findOrCreateClass(db, nextYear.id, e.level_id, e.site_id);
+					const settings = db.yearSettings[nextYear.id]?.find((s) => s.level_id === e.level_id);
+					const nextId = db.nextIds.enrollment++;
+					getStoredEnrollments(db).push({
+						id: nextId,
+						catechumene_id: e.catechumene_id,
+						class_id: cls.id,
+						year_id: nextYear.id,
+						level_id: e.level_id,
+						site_id: e.site_id,
+						statut: 'en_attente_paiement',
+						seuil_moyenne: settings?.seuil_moyenne ?? 10,
+						seuil_presence: settings?.seuil_presence ?? 75,
+						poids_mouvements: db.yearSettingsMeta[nextYear.id]?.poids_mouvements ?? 10
+					});
+					for (const d of db.derogations) {
+						if (d.enrollment_id === e.id && d.statut === 'en_attente') d.enrollment_id = nextId;
+					}
+				}
+				e.statut = 'archivee';
+			}
+		}
+
 		year.statut = 'cloturee';
+		if (nextYear) {
+			for (const u of db.users.filter((x) => x.role === 'catechiste')) {
+				const nextCls = db.classes.find(
+					(c) => c.year_id === nextYear.id && c.catechiste_id === u.id
+				);
+				if (nextCls) {
+					u.class_id = nextCls.id;
+					u.site_id = nextCls.site_id;
+				}
+			}
+		}
 		refreshEffectifs(db);
 		audit(db, user, 'year.close', year.libelle);
 		await saveDb();
@@ -1033,7 +1094,10 @@ export const mockApi: Api = {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
-		if (user.role !== 'catechiste' && user.role !== 'cure' && user.role !== 'admin') {
+		if (user.role === 'catechiste') {
+			throw new ApiClientError(403, 'Action réservée au secrétariat');
+		}
+		if (user.role !== 'cure' && user.role !== 'admin') {
 			throw new ApiClientError(403, 'Accès refusé');
 		}
 		const cls = db.classes.find((c) => c.id === data.class_id);
@@ -1109,16 +1173,18 @@ export const mockApi: Api = {
 	async getEnrollments(params = {}): Promise<PaginatedResponse<Enrollment>> {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
 		const page = params.page ?? 1;
 		const per_page = params.per_page ?? 50;
 		const q = params.q?.toLowerCase().trim();
 
 		let list = getStoredEnrollments(db).filter((e) => {
+			if (!enrollmentVisibleTo(user, e)) return false;
 			if (params.year_id !== undefined && e.year_id !== params.year_id) return false;
 			if (params.class_id !== undefined && e.class_id !== params.class_id) return false;
 			if (params.site_id !== undefined && e.site_id !== params.site_id) return false;
 			if (params.level_id !== undefined && e.level_id !== params.level_id) return false;
+			if (params.statut !== undefined && e.statut !== params.statut) return false;
 			if (q) {
 				const c = db.catechumenes.find((x) => x.id === e.catechumene_id);
 				if (!c) return false;
@@ -1147,12 +1213,13 @@ export const mockApi: Api = {
 		const user = requireUser(db);
 		if (user.role === 'catechiste') {
 			const ok = getStoredEnrollments(db).some(
-				(e) => e.catechumene_id === id && e.class_id === user.class_id
+				(e) =>
+					e.catechumene_id === id && e.class_id === user.class_id && e.statut === 'active'
 			);
 			if (!ok) throw new ApiClientError(403, 'Accès refusé');
 		} else if (user.role === 'responsable_local') {
 			const ok = getStoredEnrollments(db).some(
-				(e) => e.catechumene_id === id && e.site_id === user.site_id
+				(e) => e.catechumene_id === id && e.site_id === user.site_id && e.statut === 'active'
 			);
 			if (!ok) throw new ApiClientError(403, 'Accès refusé');
 		} else if (user.role === 'catechumene' && user.identifiant !== c.identifiant) {
@@ -1904,7 +1971,11 @@ export const mockApi: Api = {
 				type: i.code,
 				message: i.message,
 				link: i.link
-			}))
+			})),
+			reinscriptions_en_attente: getStoredEnrollments(db).filter(
+				(e) => e.statut === 'en_attente_paiement'
+			).length,
+			derogations_a_traiter: db.derogations.filter((d) => d.statut === 'en_attente').length
 		};
 	},
 
@@ -1954,7 +2025,14 @@ export const mockApi: Api = {
 			refuses: rows.filter((r) => r.decision_finale === 'refuse').length
 		};
 
-		return { presence_par_classe, saisies_manquantes, resultats_provisoires };
+		return {
+			presence_par_classe,
+			saisies_manquantes,
+			resultats_provisoires,
+			reinscriptions_en_attente: getStoredEnrollments(db).filter(
+				(e) => e.site_id === siteId && e.statut === 'en_attente_paiement'
+			).length
+		};
 	},
 
 	async getCatechisteDashboard(): Promise<CatechisteDashboard> {
@@ -2206,7 +2284,7 @@ export const mockApi: Api = {
 			try {
 				if (item.type === 'attendance') {
 					const payload = item.payload as AttendanceSyncPayload;
-					await mockApi.putSessionAttendances(payload.session_id, payload.items);
+					await mockApi.putSessionAttendances(payload.session_id, payload.items, payload.motif);
 				} else if (item.type === 'repetition_presence') {
 					const payload = item.payload as import('../types').RepetitionPresenceSyncPayload;
 					await mockApi.putRepetitionPresences(payload.repetition_id, payload.items, payload.motif);
@@ -2309,6 +2387,17 @@ export const mockApi: Api = {
 	},
 
 	...createPhase2Api({
+		delay,
+		ready,
+		requireUser,
+		audit,
+		tempPassword,
+		buildResultRow,
+		getGrades: (enrollmentId) => mockApi.getGrades(enrollmentId),
+		getAttendances: (enrollmentId) => mockApi.getAttendances(enrollmentId)
+	}),
+
+	...createPhase3Api({
 		delay,
 		ready,
 		requireUser,

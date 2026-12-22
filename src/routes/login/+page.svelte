@@ -25,7 +25,8 @@
 		{ id: 'parent1', label: 'Parent (2 enfants)', hint: 'Lecture seule' },
 		{ id: 'parent2', label: 'Parent', hint: 'Un enfant' },
 		{ id: 'mouv1', label: 'Resp. Chorale', hint: 'Sainte-Anne' },
-		{ id: 'mouv2', label: 'Resp. Lecteurs', hint: 'Paroisse' }
+		{ id: 'mouv2', label: 'Resp. Lecteurs', hint: 'Paroisse' },
+		{ id: 'secretaire1', label: 'Secrétaire', hint: 'Inscriptions et paiements' }
 	];
 
 	async function submit(e: Event) {

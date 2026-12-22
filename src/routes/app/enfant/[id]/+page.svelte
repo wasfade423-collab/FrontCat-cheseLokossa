@@ -6,8 +6,10 @@
 		type GradeWithEvaluation,
 		type ParentDashboardEnfant,
 		type ParentEnfantPresences,
-		type ResultRow
+		type ResultRow,
+		type StatutPaiementFamille
 	} from '#lib/api';
+	import { openBlob } from '#lib/utils/format';
 	import { ui } from '#lib/stores/ui.svelte';
 	import Avatar from '#lib/components/ui/Avatar.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
@@ -25,6 +27,7 @@
 	let presences = $state<ParentEnfantPresences | null>(null);
 	let notes = $state<GradeWithEvaluation[]>([]);
 	let resultats = $state<ResultRow[]>([]);
+	let paiement = $state<StatutPaiementFamille | null>(null);
 	let tab = $state('presences');
 	let loading = $state(true);
 	let denied = $state(false);
@@ -41,10 +44,11 @@
 				goto('/app/dashboard');
 				return;
 			}
-			[presences, notes, resultats] = await Promise.all([
+			[presences, notes, resultats, paiement] = await Promise.all([
 				api.getParentEnfantPresences(id),
 				api.getParentEnfantNotes(id),
-				api.getParentEnfantResultats(id)
+				api.getParentEnfantResultats(id),
+				api.getStatutPaiement(id)
 			]);
 		} catch (e) {
 			denied = true;
@@ -85,6 +89,15 @@
 				<p>Moyenne provisoire : <strong>{enfant.moyenne ?? '—'}</strong></p>
 			</div>
 		</Card>
+		{#if paiement}
+			<Card title="Paiement">
+				<p>{paiement.paye ? 'Payé' : 'En attente de paiement'}</p>
+				{#if paiement.date_paiement}<p class="text-sm text-[var(--color-muted)]">Date : {formatDate(paiement.date_paiement)}</p>{/if}
+				{#if paiement.paiement_id}
+					<Button class="mt-3" variant="secondary" onclick={async () => openBlob(await api.downloadRecu(paiement!.paiement_id!))}>Télécharger le reçu</Button>
+				{/if}
+			</Card>
+		{/if}
 
 		<Tabs
 			bind:value={tab}
@@ -146,7 +159,7 @@
 					<p class="text-sm text-[var(--color-muted)]">
 						Catéchèse {formatPercent(r.taux_presence_catechese, 1)}
 						{#if r.taux_mouvements != null}
-							· Mouvements {formatPercent(r.taux_mouvements, 1)} (poids {r.poids_mouvements} %)
+							· Mouvement {formatPercent(r.taux_mouvements, 1)}
 						{/if}
 					</p>
 					<div class="mt-2"><DecisionBadge decision={r.decision_finale} /></div>

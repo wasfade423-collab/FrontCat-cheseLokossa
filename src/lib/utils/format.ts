@@ -5,6 +5,11 @@ export function formatDate(iso?: string | null, opts?: Intl.DateTimeFormatOption
 	return d.toLocaleDateString('fr-FR', opts ?? { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+export function formatFcfa(n?: number | null) {
+	if (n == null || Number.isNaN(n)) return '—';
+	return `${Math.round(n).toLocaleString('fr-FR')} FCFA`;
+}
+
 export function formatPercent(n?: number | null, digits = 0) {
 	if (n == null || Number.isNaN(n)) return '—';
 	return `${n.toFixed(digits)} %`;
@@ -36,4 +41,9 @@ export function downloadBlob(blob: Blob, filename: string) {
 	a.download = filename;
 	a.click();
 	URL.revokeObjectURL(url);
+}
+
+export function openBlob(blob: Blob) {
+	const url = URL.createObjectURL(blob);
+	window.open(url, '_blank');
 }

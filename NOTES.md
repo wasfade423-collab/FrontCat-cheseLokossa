@@ -47,6 +47,41 @@ Mot de passe commun : `Demo1234`.
 5. Un catéchumène absent à la retraite apparaît Refusé avec « Retraite non effectuée » ; le comité l'admet avec motif ; le curé le recale.
 6. `parent1` voit ses notifications et la fiche d'un enfant ; l'accès à l'enfant d'un autre parent est refusé.
 
+## Phase 3 — hypothèses
+
+- Le niveau d’un nouveau catéchumène est choisi par le secrétaire ; le curé peut le corriger ensuite via un transfert d’inscription.
+- La carte est cochée par défaut pour une première inscription, décochée pour une réinscription (modifiable par le secrétaire).
+- Les 10 réinscriptions `en_attente_paiement` du seed concernent l’année ouverte 2026-2027, afin que le catéchiste et le secrétaire puissent démontrer la file sans clôturer l’année. Une clôture crée ensuite les inscriptions de l’année suivante également en `en_attente_paiement`.
+- Le lancement d’année ne passe plus les inscriptions prévisionnelles en `active` : seules les inscriptions payées (ou dérogées) sont visibles du catéchiste. Le récapitulatif « x réinscriptions payées, y en attente » est renvoyé par `POST /years/{id}/launch`.
+- Un doublon (même nom + date de naissance) bloque la création tant que le secrétaire n’a pas confirmé ; la réinscription d’une personne déjà connue se fait depuis la file « Réinscriptions ».
+- En mode mock, reçus, fiches d’accès et cartes sont des documents HTML imprimables (comme les bulletins). Laravel produira des PDF.
+- Le code d’inscription suit le format `INS-AAAA-000123-XXXX` : compteur + suffixe aléatoire non devinable.
+- Le compte de démo `secretaire1` impose le changement de mot de passe à la première connexion, conformément au parcours secrétaire.
+- Les totaux directeur sont exposés par `GET /dashboards/paiements/totaux`, sans détail nominatif.
+- Le statut de paiement famille est exposé par `GET /paiements/statut`.
+- Le QR de la carte encode uniquement l’identifiant `kt…`. En démo, l’image QR est générée côté document HTML.
+- `POST /catechumens` reste disponible pour le curé / l’admin en secours, mais renvoie 403 pour un catéchiste. Le parcours nominal passe par `POST /inscriptions`.
+- Le baptême n’est plus précoché à l’inscription : le secrétaire doit choisir explicitement « Baptisé » ou « Non baptisé ».
+- Pour démontrer la clôture, le seed de démo complète les présences, notes, validations et retraites de 2026-2027 et prépare l’année 2027-2028. Les contrôles réels de clôture restent inchangés.
+- Après clôture, le catéchiste est rattaché à sa classe de l’année suivante afin de constater qu’un élève réinscrit réapparaît après paiement.
+- Le QR de la carte encode uniquement l’identifiant du catéchumène (`kt…`), sans montant ni donnée de paiement.
+- À la clôture, les inscriptions encore `en_attente_paiement` ne sont pas promues : elles sont reportées sur l’année suivante, au même niveau, toujours en `en_attente_paiement`, et restent encaissables par le secrétaire. L’inscription de l’année close passe en `archivee`.
+- Le motif de correction d’une présence de plus de 7 jours voyage dans la file hors-ligne (`AttendanceSyncPayload.motif`) et doit être transmis à `PUT /sessions/{id}/attendances`.
+
+## Feuille de route de test (Phase 3)
+
+Mot de passe commun : `Demo1234`. `secretaire1` doit changer son mot de passe à la première connexion.
+
+1. `secretaire1` inscrit un catéchumène et un nouveau parent → fiche et code imprimés.
+2. `catechiste1` voit l’élève dans sa classe (s’il est affecté au niveau 3 paroisse) et saisit les présences. Aucun bouton de création n’est visible.
+3. `catechiste1` vérifie un code d’inscription : « Payé », nom, classe, date, sans montant. Un code inconnu oriente vers le secrétariat.
+4. Un élève `en_attente_paiement` (ex. Grâce Hounkpatin, niveau 3 paroisse) n’apparaît ni dans « Ma classe », ni dans les présences, ni dans les effectifs.
+5. `secretaire1` encaisse une réinscription en attente → l’élève devient visible pour le catéchiste de sa classe.
+6. `secretaire1` enregistre une dérogation demandée → `cure` accorde avec motif → l’inscription devient active.
+7. `cure` change les tarifs : les paiements déjà enregistrés conservent leurs montants.
+8. `catechiste1` ne voit jamais de montant, ni dans les listes, ni dans la vérification de code.
+9. Les parcours hors-ligne, PWA, date de séance non future et Phase 2 (mouvements, parents, événements) restent inchangés.
+
 ## Basculer vers Laravel
 
 1. `VITE_USE_MOCK=false`

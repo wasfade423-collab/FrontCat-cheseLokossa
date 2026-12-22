@@ -13,9 +13,8 @@
 	<p>Moyenne : <strong>{row.moyenne ?? '—'}</strong></p>
 	<p>Catéchèse : <strong>{row.taux_presence_catechese} %</strong></p>
 	<p>
-		Mouvements :
+		Mouvement :
 		<strong>{row.taux_mouvements == null ? '—' : `${row.taux_mouvements} %`}</strong>
-		· poids {row.poids_mouvements} %
 	</p>
 	<p>Taux global : <strong>{row.taux_presence} %</strong></p>
 	<p>

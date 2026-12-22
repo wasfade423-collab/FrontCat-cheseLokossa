@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { api, type Enrollment, type Level, type ResultRow, type Year } from '#lib/api';
+	import { api, type Enrollment, type Level, type ResultRow, type StatutPaiementFamille, type Year } from '#lib/api';
+	import { openBlob } from '#lib/utils/format';
 	import { auth } from '#lib/stores/auth.svelte';
 	import BulletinCard from '#lib/components/domain/BulletinCard.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -11,6 +12,7 @@
 	let levels = $state<Level[]>([]);
 	let attestationOk = $state(false);
 	let loading = $state(true);
+	let paiement = $state<StatutPaiementFamille | null>(null);
 
 	async function load() {
 		loading = true;
@@ -27,6 +29,9 @@
 			const enrs = await api.getEnrollments({ q: identifiant, per_page: 100 });
 			const mine = enrs.data.filter((e) => e.catechumene.identifiant === identifiant);
 			enrollment = mine.find((e) => e.year_id === year?.id) ?? mine.at(-1) ?? null;
+			if (auth.user?.role === 'catechumene') {
+				paiement = await api.getStatutPaiement().catch(() => null);
+			}
 			if (!enrollment) return;
 			if (enrollment.year_id !== year?.id) year = years.find((y) => y.id === enrollment?.year_id) ?? year;
 
@@ -55,6 +60,15 @@
 
 <div class="page space-y-4">
 	<h1 class="font-serif text-2xl text-[var(--color-primary)]">Mes documents</h1>
+	{#if paiement}
+		<div class="card-surface p-4">
+			<p class="font-semibold">Paiement</p>
+			<p class="text-sm">{paiement.paye ? 'Payé' : 'En attente de paiement'}</p>
+			{#if paiement.paiement_id}
+				<Button class="mt-3" variant="secondary" onclick={async () => openBlob(await api.downloadRecu(paiement!.paiement_id!))}>Télécharger le reçu</Button>
+			{/if}
+		</div>
+	{/if}
 	{#if loading}
 		<Skeleton class="h-32" />
 	{:else if !enrollment}

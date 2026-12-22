@@ -23,6 +23,8 @@ export function greetTitle(role: Role, prenoms: string, nom: string): string {
 			return `Bonjour, ${prenoms}`;
 		case 'responsable_mouvement':
 			return `Bonjour, ${prenoms}`;
+		case 'secretaire':
+			return `Bonjour, ${prenoms}`;
 		default:
 			return `Bonjour, ${prenoms}`;
 	}

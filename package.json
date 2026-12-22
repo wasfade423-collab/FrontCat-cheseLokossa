@@ -27,6 +27,7 @@
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@tailwindcss/vite": "^4.3.5",
 		"@types/node": "^26.6.12",
+		"@types/qrcode": "^1.5.6",
 		"@vite-pwa/sveltekit": "^2.0.6",
 		"fake-indexeddb": "^6.2.9",
 		"jsdom": "^31.3.0",
@@ -40,6 +41,7 @@
 	},
 	"dependencies": {
 		"@lucide/svelte": "^1.94.0",
-		"idb-keyval": "^6.3.0"
+		"idb-keyval": "^6.3.0",
+		"qrcode": "^1.5.4"
 	}
 }

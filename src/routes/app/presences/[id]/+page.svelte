@@ -52,7 +52,7 @@
 		let existing: Attendance[] = [];
 		try {
 			const [res, attendances, lock] = await Promise.all([
-				api.getEnrollments({ class_id: classId, year_id: 2 }),
+				api.getEnrollments({ class_id: classId }),
 				api.getSessionAttendances(sessionId),
 				api.getClassLock(classId)
 			]);
@@ -135,6 +135,16 @@
 		void sessionId;
 		void load();
 	});
+
+	$effect(() => {
+		void syncStore.pending;
+		void syncStore.syncing;
+		if (loading) return;
+		void listQueue().then((queue) => {
+			const merged = mergePendingAttendances([], queue, auth.user?.id ?? null, sessionId);
+			pendingLabel = merged.pending ? pendingBadge(merged.pending) : null;
+		});
+	});
 </script>
 
 <div class="page space-y-4">
@@ -186,10 +196,3 @@
 		</div>
 	{/if}
 </div>
-{#if auth.user?.role === 'catechiste'}
-	<a
-		href="/app/catechumene/nouveau"
-		class="fixed bottom-24 right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-accent)] text-[var(--color-text)] shadow-lg lg:hidden"
-		aria-label="Créer">+</a
-	>
-{/if}

@@ -8,7 +8,8 @@ export type Role =
 	| 'directeur'
 	| 'admin'
 	| 'parent'
-	| 'responsable_mouvement';
+	| 'responsable_mouvement'
+	| 'secretaire';
 
 export type Decision = 'admis' | 'refuse';
 export type PresenceStatus = 'present' | 'absent' | 'absent_justifie';
@@ -94,11 +95,12 @@ export interface Enrollment {
 	year_id: number;
 	level_id: number;
 	site_id: number;
-	statut: 'previsionnelle' | 'active' | 'archivee';
+	statut: 'previsionnelle' | 'active' | 'archivee' | 'en_attente_paiement';
 	seuil_moyenne: number;
 	seuil_presence: number;
 	/** Copié depuis les paramètres de l'année au lancement (0–100). */
 	poids_mouvements: number;
+	paiement_id?: number;
 }
 
 export interface Session {
@@ -240,6 +242,8 @@ export interface CureDashboard {
 		message: string;
 		link?: string;
 	}[];
+	reinscriptions_en_attente: number;
+	derogations_a_traiter: number;
 }
 
 export interface SiteDashboard {
@@ -259,6 +263,8 @@ export interface SiteDashboard {
 		admis: number;
 		refuses: number;
 	};
+	/** Nombre de réinscriptions en attente, sans noms ni montants. */
+	reinscriptions_en_attente: number;
 }
 
 export interface CatechisteDashboard {
@@ -316,6 +322,8 @@ export interface ApiError {
 export interface AttendanceSyncPayload {
 	session_id: number;
 	items: Attendance[];
+	/** Motif obligatoire pour corriger une séance de plus de 7 jours. */
+	motif?: string;
 }
 
 export interface GradeSyncPayload {
@@ -394,6 +402,7 @@ export interface YearSettings {
 	poids_mouvements: number;
 	fige_le?: string | null;
 	repris_de?: string | null;
+	tarifs?: Tarifs;
 }
 
 export interface AttendanceGrid {
@@ -704,6 +713,183 @@ export interface ParentCalendarItem {
 	couleur: string;
 }
 
+export type PaiementStatut = 'valide' | 'en_attente' | 'echoue' | 'annule';
+export type PaiementType = 'inscription' | 'reinscription' | 'derogation';
+export type PaiementMode = 'especes' | 'mobile_money' | 'autre' | 'derogation';
+export type PaiementSource = 'secretariat' | 'en_ligne';
+
+export interface Paiement {
+	id: number;
+	type: PaiementType;
+	statut: PaiementStatut;
+	source: PaiementSource;
+	year_id: number;
+	site_id: number;
+	catechumene_id: number;
+	enrollment_id: number;
+	paye_inscription: boolean;
+	paye_carte: boolean;
+	montant_inscription: number;
+	montant_carte: number;
+	montant_total: number;
+	mode: PaiementMode;
+	date_paiement: string;
+	numero_recu: string;
+	code_inscription: string;
+	motif?: string | null;
+	enregistre_par: number;
+	reference_externe?: string | null;
+	catechumene_nom?: string;
+	catechumene_prenoms?: string;
+	catechumene_identifiant?: string;
+	site_nom?: string;
+	classe_nom?: string;
+	/** Faux si une présence ou une note existe déjà : le secrétaire ne peut plus annuler. */
+	annulation_secretaire_possible?: boolean;
+}
+
+/** Vue catéchiste / responsable local : jamais de montants. */
+export interface PaiementPublic {
+	id: number;
+	statut: PaiementStatut;
+	type: PaiementType;
+	date_paiement: string;
+	numero_recu: string;
+	code_inscription: string;
+	paye: boolean;
+}
+
+export interface Tarifs {
+	year_id: number;
+	frais_inscription: number;
+	frais_carte: number;
+	repris_de_year_id?: number | null;
+	repris_de_libelle?: string | null;
+}
+
+export interface DemandeDerogation {
+	id: number;
+	enrollment_id: number;
+	catechumene_nom: string;
+	site_id: number;
+	type: 'inscription' | 'reinscription';
+	demandee_par: number;
+	date_demande: string;
+	statut: 'en_attente' | 'accordee' | 'refusee';
+	motif_decision?: string | null;
+	decidee_par?: number | null;
+	date_decision?: string | null;
+	site_nom?: string;
+	catechumene_prenoms?: string;
+}
+
+export interface InscriptionInput {
+	catechumene: {
+		nom: string;
+		prenoms: string;
+		date_naissance: string;
+		lieu_naissance: string;
+		sexe: 'M' | 'F';
+		est_baptise: boolean;
+		date_bapteme?: string;
+		paroisse_bapteme?: string;
+		photo?: string;
+	};
+	parent: {
+		parent_id?: number;
+		nom?: string;
+		prenoms?: string;
+		email?: string;
+		telephone?: string;
+		lien?: 'pere' | 'mere' | 'tuteur' | 'autre';
+	};
+	site_id: number;
+	level_id: number;
+	paiement: {
+		paye_inscription: boolean;
+		paye_carte: boolean;
+		mode: PaiementMode;
+		date_paiement: string;
+	};
+	force?: boolean;
+}
+
+export interface InscriptionResult {
+	catechumene: Catechumene;
+	enrollment: Enrollment;
+	paiement: Paiement;
+	mot_de_passe_temporaire: string;
+	parent?: { user: User; mot_de_passe_temporaire?: string };
+	demande_derogation?: DemandeDerogation;
+}
+
+export interface ReinscriptionInput {
+	enrollment_id: number;
+	paye_inscription: boolean;
+	paye_carte: boolean;
+	mode: PaiementMode;
+	date_paiement: string;
+}
+
+export interface CodeVerification {
+	paye: boolean;
+	nom: string;
+	classe: string;
+	date: string;
+}
+
+export interface UpdateCatechumeneIdentiteInput {
+	nom?: string;
+	prenoms?: string;
+	date_naissance?: string;
+	lieu_naissance?: string;
+	sexe?: 'M' | 'F';
+	est_baptise?: boolean;
+	date_bapteme?: string | null;
+	paroisse_bapteme?: string | null;
+	photo_url?: string | null;
+}
+
+export interface SecretaireDashboard {
+	encaisse_jour: number;
+	encaisse_semaine: number;
+	encaisse_annee: number;
+	nb_inscriptions: number;
+	reinscriptions_en_attente: number;
+	file_reinscriptions: Enrollment[];
+	dernieres_inscriptions: Paiement[];
+}
+
+export interface PaiementsDashboard {
+	encaisse_total: number;
+	par_site: { site_id: number; nom: string; total: number; nombre: number }[];
+	par_type: { type: PaiementType; total: number; nombre: number }[];
+	nb_derogations: number;
+	reinscriptions_en_attente: number;
+}
+
+export interface DirecteurPaiementsTotaux {
+	encaisse_total: number;
+	nombre_paiements: number;
+	nb_derogations: number;
+	reinscriptions_en_attente: number;
+}
+
+export interface LaunchYearResult {
+	year: Year;
+	reinscriptions_payees: number;
+	reinscriptions_en_attente: number;
+}
+
+export interface StatutPaiementFamille {
+	paye: boolean;
+	statut_inscription: Enrollment['statut'];
+	date_paiement?: string | null;
+	paiement_id?: number | null;
+	numero_recu?: string | null;
+	code_inscription?: string | null;
+}
+
 export interface MouvementMembreDetail extends MouvementMembre {
 	catechumene: Pick<Catechumene, 'id' | 'nom' | 'prenoms' | 'identifiant' | 'photo_url'>;
 	taux_presence: number | null;
@@ -730,7 +916,7 @@ export interface Api {
 		levels: LevelSettings[],
 		poids_mouvements?: number
 	): Promise<YearSettings>;
-	launchYear(yearId: number): Promise<Year>;
+	launchYear(yearId: number): Promise<LaunchYearResult>;
 	openDeliberation(yearId: number): Promise<Year>;
 	closureCheck(yearId: number): Promise<ClosureIssue[]>;
 	closeYear(yearId: number): Promise<ClosureRecap>;
@@ -761,6 +947,7 @@ export interface Api {
 		class_id?: number;
 		site_id?: number;
 		level_id?: number;
+		statut?: Enrollment['statut'];
 		q?: string;
 		page?: number;
 		per_page?: number;
@@ -927,6 +1114,39 @@ export interface Api {
 	getCatechumeneActivites(catechumeneId: number): Promise<CatechumeneActivites>;
 
 	getEmailOutbox(): Promise<EmailOutboxItem[]>;
+
+	getTarifs(yearId: number): Promise<Tarifs>;
+	updateTarifs(yearId: number, data: { frais_inscription: number; frais_carte: number }): Promise<Tarifs>;
+	createInscription(data: InscriptionInput): Promise<InscriptionResult>;
+	createReinscription(data: ReinscriptionInput): Promise<InscriptionResult>;
+	searchCatechumenes(q: string): Promise<Catechumene[]>;
+	updateCatechumeneIdentite(id: number, data: UpdateCatechumeneIdentiteInput): Promise<Catechumene>;
+	getPaiements(params?: {
+		year_id?: number;
+		site_id?: number;
+		statut?: PaiementStatut;
+		type?: PaiementType;
+		q?: string;
+		page?: number;
+		per_page?: number;
+		from?: string;
+		to?: string;
+	}): Promise<PaginatedResponse<Paiement>>;
+	annulerPaiement(id: number, motif: string): Promise<Paiement>;
+	corrigerPaiementCure(id: number, motif: string): Promise<Paiement>;
+	downloadRecu(paiementId: number): Promise<Blob>;
+	downloadFicheAcces(paiementId: number): Promise<Blob>;
+	verifyInscriptionCode(code: string): Promise<CodeVerification>;
+	getDerogations(params?: { statut?: DemandeDerogation['statut'] }): Promise<DemandeDerogation[]>;
+	accorderDerogation(id: number, motif: string): Promise<DemandeDerogation>;
+	refuserDerogation(id: number, motif: string): Promise<DemandeDerogation>;
+	getPaiementsDashboard(): Promise<PaiementsDashboard>;
+	getDirecteurPaiementsTotaux(): Promise<DirecteurPaiementsTotaux>;
+	exportPaiementsCsv(params?: { year_id?: number; site_id?: number }): Promise<Blob>;
+	exportDerogationsCsv(): Promise<Blob>;
+	getSecretaireDashboard(): Promise<SecretaireDashboard>;
+	getStatutPaiement(catechumeneId?: number): Promise<StatutPaiementFamille>;
+	downloadCarte(catechumeneId: number): Promise<Blob>;
 
 	resetDemoData(): Promise<void>;
 }

@@ -37,7 +37,8 @@ export const fr = {
 		directeur: 'Directeur / Comité',
 		admin: 'Administrateur',
 		parent: 'Parent / tuteur',
-		responsable_mouvement: 'Responsable de mouvement'
+		responsable_mouvement: 'Responsable de mouvement',
+		secretaire: 'Secrétaire'
 	},
 	decisions: {
 		admis: 'Admis',
@@ -110,7 +111,11 @@ export const fr = {
 		enfants: 'Mes enfants',
 		calendrier: 'Calendrier',
 		notifications: 'Notifications',
-		mesEvenements: 'Mes événements'
+		mesEvenements: 'Mes événements',
+		inscription: 'Nouvelle inscription',
+		reinscriptions: 'Réinscriptions',
+		paiements: 'Paiements',
+		derogations: 'Dérogations'
 	},
 	notifications: {
 		title: 'Notifications',

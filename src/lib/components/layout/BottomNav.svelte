@@ -64,6 +64,13 @@
 		responsable_mouvement: [
 			{ href: '/app/mes-mouvements', label: 'Mouvements', icon: Users },
 			{ href: '/app/profil', label: 'Profil', icon: UserRound }
+		],
+		secretaire: [
+			{ href: '/app/dashboard', label: 'Accueil', icon: Home },
+			{ href: '/app/inscription', label: 'Inscrire', icon: Users },
+			{ href: '/app/reinscriptions', label: 'Réinscr.', icon: ClipboardList },
+			{ href: '/app/paiements', label: 'Paiements', icon: CalendarDays },
+			{ href: '/app/profil', label: 'Profil', icon: UserRound }
 		]
 	};
 

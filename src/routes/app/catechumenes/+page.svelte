@@ -154,6 +154,7 @@
 		baptises: filtered.filter((e) => e.catechumene.est_baptise).length
 	});
 
+	const isSecretaire = $derived(auth.user?.role === 'secretaire');
 	const activeFilters = $derived(
 		[siteId, levelId, sexe, baptise, decision, presence, q.trim()].filter(Boolean).length
 	);
@@ -185,7 +186,9 @@
 		<div>
 			<h1>Catéchumènes</h1>
 			<p class="mt-2 text-sm text-[var(--color-muted)]">
-				Tous les inscrits de la paroisse et des stations, du niveau 1 au niveau 5.
+				{isSecretaire
+					? 'Recherche, statut de paiement et fiches d’identité.'
+					: 'Tous les inscrits de la paroisse et des stations, du niveau 1 au niveau 5.'}
 			</p>
 		</div>
 		<label class="flex items-center gap-2 text-sm">
@@ -311,8 +314,10 @@
 					</div>
 					<div class="flex flex-wrap gap-2 text-xs">
 						<Badge tone="info">{g.items.length} inscrit{g.items.length > 1 ? 's' : ''}</Badge>
-						<Badge tone="neutral">Présence moy. {formatPercent(st.avgPresence)}</Badge>
-						<Badge tone="accent">Moyenne {fmtMoy(st.avgMoy)}</Badge>
+						{#if !isSecretaire}
+							<Badge tone="neutral">Présence moy. {formatPercent(st.avgPresence)}</Badge>
+							<Badge tone="accent">Moyenne {fmtMoy(st.avgMoy)}</Badge>
+						{/if}
 					</div>
 				</header>
 
@@ -329,8 +334,12 @@
 								</p>
 							</div>
 							<div class="text-right text-xs tabular-nums">
-								<p class={r && r.taux_presence < e.seuil_presence ? 'font-semibold text-[var(--color-danger)]' : ''}>{formatPercent(r?.taux_presence)}</p>
-								<p class="text-[var(--color-muted)]">{fmtMoy(r?.moyenne)}</p>
+								{#if isSecretaire}
+									<p>{e.statut === 'active' ? 'Payé' : e.statut === 'en_attente_paiement' ? 'En attente' : e.statut}</p>
+								{:else}
+									<p class={r && r.taux_presence < e.seuil_presence ? 'font-semibold text-[var(--color-danger)]' : ''}>{formatPercent(r?.taux_presence)}</p>
+									<p class="text-[var(--color-muted)]">{fmtMoy(r?.moyenne)}</p>
+								{/if}
 							</div>
 							</a>
 						</li>
@@ -347,9 +356,13 @@
 								{#if groupBy !== 'niveau' && groupBy !== 'classe'}<th class="px-4 py-3">Niveau</th>{/if}
 								<th class="px-4 py-3">Sexe</th>
 								<th class="px-4 py-3">Baptême</th>
-								<th class="px-4 py-3 text-right">Présence</th>
-								<th class="px-4 py-3 text-right">Moyenne</th>
-								<th class="px-5 py-3">Décision</th>
+								{#if isSecretaire}
+									<th class="px-5 py-3">Paiement</th>
+								{:else}
+									<th class="px-4 py-3 text-right">Présence</th>
+									<th class="px-4 py-3 text-right">Moyenne</th>
+									<th class="px-5 py-3">Décision</th>
+								{/if}
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-[var(--color-border)]">
@@ -369,13 +382,17 @@
 									<td class="px-4 py-3">
 										{#if e.catechumene.est_baptise}<Badge tone="success">Baptisé{e.catechumene.sexe === 'F' ? 'e' : ''}</Badge>{:else}<Badge tone="neutral">Non</Badge>{/if}
 									</td>
-									<td class="px-4 py-3 text-right tabular-nums {r && r.taux_presence < e.seuil_presence ? 'font-semibold text-[var(--color-danger)]' : ''}">{formatPercent(r?.taux_presence)}</td>
-									<td class="px-4 py-3 text-right font-medium tabular-nums">{fmtMoy(r?.moyenne)}</td>
-									<td class="px-5 py-3">
-										{#if r}
-											{#if r.decision_finale === 'admis'}<Badge tone="success">Admis</Badge>{:else}<Badge tone="danger">Non admis</Badge>{/if}
-										{/if}
-									</td>
+									{#if isSecretaire}
+										<td class="px-5 py-3">{e.statut === 'active' ? 'Payé' : e.statut === 'en_attente_paiement' ? 'En attente de paiement' : e.statut}</td>
+									{:else}
+										<td class="px-4 py-3 text-right tabular-nums {r && r.taux_presence < e.seuil_presence ? 'font-semibold text-[var(--color-danger)]' : ''}">{formatPercent(r?.taux_presence)}</td>
+										<td class="px-4 py-3 text-right font-medium tabular-nums">{fmtMoy(r?.moyenne)}</td>
+										<td class="px-5 py-3">
+											{#if r}
+												{#if r.decision_finale === 'admis'}<Badge tone="success">Admis</Badge>{:else}<Badge tone="danger">Non admis</Badge>{/if}
+											{/if}
+										</td>
+									{/if}
 								</tr>
 							{/each}
 						</tbody>
