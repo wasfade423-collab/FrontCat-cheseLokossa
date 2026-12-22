@@ -1,0 +1,205 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { ApiClientError } from '../client';
+import { resetDb, getDb } from './db';
+import { mockApi, setMockToken } from './mockApi';
+
+async function login(identifiant: string, reset = true) {
+	if (reset) await resetDb();
+	const res = await mockApi.login(identifiant, 'Demo1234');
+	setMockToken(res.token);
+	return res.user;
+}
+
+describe('Phase 3 — inscriptions et paiements', () => {
+	afterEach(() => {
+		setMockToken(null);
+	});
+
+	it('refuse la création de catéchumène par un catéchiste avec 403', async () => {
+		const user = await login('catechiste1');
+		try {
+			await mockApi.createCatechumene({
+				class_id: user.class_id!,
+				catechumene: {
+					nom: 'Test',
+					prenoms: 'Nouveau',
+					date_naissance: '2014-01-01',
+					lieu_naissance: 'Cotonou',
+					sexe: 'M',
+					contact_tuteur: 'Parent',
+					est_baptise: false
+				}
+			});
+			expect.fail('la création aurait dû être refusée');
+		} catch (err) {
+			expect(err).toBeInstanceOf(ApiClientError);
+			expect((err as ApiClientError).status).toBe(403);
+		}
+	});
+
+	it('ne renvoie que les inscriptions actives au catéchiste et au responsable local', async () => {
+		const catechiste = await login('catechiste1');
+		const pending = getDb().enrollments.filter(
+			(e) => e.class_id === catechiste.class_id && e.statut === 'en_attente_paiement'
+		);
+		expect(pending.length).toBeGreaterThan(0);
+		const list = await mockApi.getEnrollments({ class_id: catechiste.class_id!, per_page: 200 });
+		expect(list.data.every((e) => e.statut === 'active')).toBe(true);
+		expect(list.data.some((e) => pending.some((p) => p.id === e.id))).toBe(false);
+
+		await login('responsable1');
+		const siteList = await mockApi.getEnrollments({ site_id: 2, per_page: 500 });
+		expect(siteList.data.every((e) => e.statut === 'active')).toBe(true);
+	});
+
+	it('n’expose aucun montant au catéchiste', async () => {
+		await login('catechiste1');
+		try {
+			await mockApi.getPaiements({});
+			expect.fail('le catéchiste ne doit pas lister les paiements');
+		} catch (err) {
+			expect((err as ApiClientError).status).toBe(403);
+		}
+		const dash = await mockApi.getCatechisteDashboard();
+		expect(JSON.stringify(dash)).not.toMatch(/montant|FCFA|frais_/i);
+		const code = getDb().paiements.find((p) => p.statut === 'valide')!.code_inscription;
+		const verified = await mockApi.verifyInscriptionCode(code);
+		expect(verified).toEqual({
+			paye: true,
+			nom: expect.any(String),
+			classe: expect.any(String),
+			date: expect.any(String)
+		});
+		expect(JSON.stringify(verified)).not.toMatch(/montant|FCFA/i);
+	});
+
+	it('vérifie un code et refuse un code inconnu', async () => {
+		await login('catechiste1');
+		try {
+			await mockApi.verifyInscriptionCode('INS-0000-INCONNU');
+			expect.fail('un code inconnu aurait dû être refusé');
+		} catch (err) {
+			expect((err as ApiClientError).status).toBe(404);
+			expect((err as ApiClientError).message).toMatch(/secrétariat/);
+		}
+	});
+
+	it('active une réinscription après encaissement', async () => {
+		await login('secretaire1');
+		const pending = (
+			await mockApi.getEnrollments({ statut: 'en_attente_paiement', per_page: 50 })
+		).data.find((e) => e.statut === 'en_attente_paiement' && !getDb().derogations.some((d) => d.enrollment_id === e.id && d.statut === 'en_attente'));
+		expect(pending).toBeTruthy();
+		const result = await mockApi.createReinscription({
+			enrollment_id: pending!.id,
+			paye_inscription: true,
+			paye_carte: false,
+			mode: 'especes',
+			date_paiement: '2026-12-22'
+		});
+		expect(result.enrollment.statut).toBe('active');
+		expect(result.paiement.type).toBe('reinscription');
+		expect(result.paiement.statut).toBe('valide');
+		expect(result.paiement.code_inscription).toMatch(/^INS-2026-\d{6}-[A-Z0-9]{4}$/);
+	});
+
+	it('laisse l’inscription en attente lors d’une demande de dérogation puis l’active si le curé accorde', async () => {
+		await login('secretaire1');
+		const created = await mockApi.createInscription({
+			catechumene: {
+				nom: 'Derog',
+				prenoms: 'Awa',
+				date_naissance: '2015-02-02',
+				lieu_naissance: 'Lokossa',
+				sexe: 'F',
+				est_baptise: false
+			},
+			parent: {
+				nom: 'Derog',
+				prenoms: 'Parent',
+				email: 'awa.derog@demo.local',
+				telephone: '97000000',
+				lien: 'mere'
+			},
+			site_id: 1,
+			level_id: 1,
+			paiement: {
+				paye_inscription: true,
+				paye_carte: true,
+				mode: 'derogation',
+				date_paiement: '2026-12-22'
+			}
+		});
+		expect(created.enrollment.statut).toBe('en_attente_paiement');
+		expect(created.demande_derogation?.statut).toBe('en_attente');
+
+		await login('cure', false);
+		const decided = await mockApi.accorderDerogation(
+			created.demande_derogation!.id,
+			'Famille sans ressources'
+		);
+		expect(decided.statut).toBe('accordee');
+		const enr = getDb().enrollments.find((e) => e.id === created.enrollment.id)!;
+		expect(enr.statut).toBe('active');
+		const paiement = getDb().paiements.find((p) => p.enrollment_id === enr.id && p.statut === 'valide');
+		expect(paiement?.type).toBe('derogation');
+		expect(paiement?.montant_total).toBe(0);
+	});
+
+	it('refuse l’annulation secrétaire après saisie de présence et conserve l’instantané tarifaire', async () => {
+		await login('cure');
+		const before = await mockApi.getTarifs(2);
+		const paid = getDb().paiements.find((p) => p.year_id === 2 && p.statut === 'valide' && p.montant_total > 0)!;
+		const snapshot = paid.montant_total;
+		await mockApi.updateTarifs(2, {
+			frais_inscription: before.frais_inscription + 1500,
+			frais_carte: before.frais_carte + 500
+		});
+		const after = getDb().paiements.find((p) => p.id === paid.id)!;
+		expect(after.montant_total).toBe(snapshot);
+		expect(after.montant_inscription).toBe(paid.montant_inscription);
+
+		await login('secretaire1', false);
+		const withPresence = getDb().paiements.find((p) => {
+			if (p.statut !== 'valide' || p.year_id !== 2) return false;
+			return Object.values(getDb().attendances).some((items) =>
+				items.some((a) => a.enrollment_id === p.enrollment_id)
+			);
+		})!;
+		try {
+			await mockApi.annulerPaiement(withPresence.id, 'Erreur de saisie');
+			expect.fail('l’annulation aurait dû être refusée');
+		} catch (err) {
+			expect((err as ApiClientError).status).toBe(422);
+		}
+
+		const fresh = await mockApi.createInscription({
+			catechumene: {
+				nom: 'Annul',
+				prenoms: 'Koffi',
+				date_naissance: '2016-03-03',
+				lieu_naissance: 'Cotonou',
+				sexe: 'M',
+				est_baptise: false
+			},
+			parent: {
+				nom: 'Annul',
+				prenoms: 'Parent',
+				email: 'koffi.annul@demo.local',
+				lien: 'pere'
+			},
+			site_id: 1,
+			level_id: 2,
+			paiement: {
+				paye_inscription: true,
+				paye_carte: true,
+				mode: 'especes',
+				date_paiement: '2026-12-22'
+			}
+		});
+		const cancelled = await mockApi.annulerPaiement(fresh.paiement.id, 'Erreur de caisse');
+		expect(cancelled.statut).toBe('annule');
+		const enr = getDb().enrollments.find((e) => e.id === fresh.enrollment.id)!;
+		expect(enr.statut).toBe('en_attente_paiement');
+	});
+});

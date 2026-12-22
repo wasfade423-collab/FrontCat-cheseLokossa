@@ -40,7 +40,11 @@
 		['/app/enfant', 'Fiche enfant'],
 		['/app/calendrier', 'Calendrier'],
 		['/app/notifications', 'Notifications'],
-		['/app/mes-evenements', 'Mes événements']
+		['/app/mes-evenements', 'Mes événements'],
+		['/app/inscription', 'Nouvelle inscription'],
+		['/app/reinscriptions', 'Réinscriptions'],
+		['/app/paiements', 'Paiements'],
+		['/app/derogations', 'Dérogations']
 	];
 
 	const title = $derived(

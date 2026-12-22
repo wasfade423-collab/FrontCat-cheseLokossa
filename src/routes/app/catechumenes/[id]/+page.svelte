@@ -12,8 +12,11 @@
 		type Site,
 		type User,
 		type Year,
-		type CatechumeneActivites
+		type CatechumeneActivites,
+		type Paiement,
+		type StatutPaiementFamille
 	} from '#lib/api';
+	import { openBlob } from '#lib/utils/format';
 	import { auth } from '#lib/stores/auth.svelte';
 	import { ui } from '#lib/stores/ui.svelte';
 	import Avatar from '#lib/components/ui/Avatar.svelte';
@@ -49,6 +52,12 @@
 	let contactOpen = $state(false);
 	let contact = $state('');
 	let email = $state('');
+	let identiteOpen = $state(false);
+	let editNom = $state('');
+	let editPrenoms = $state('');
+	let paiements = $state<Paiement[]>([]);
+	let statutPaiement = $state<StatutPaiementFamille | null>(null);
+	const isSecretaire = $derived(auth.user?.role === 'secretaire' || auth.user?.role === 'cure');
 
 	async function load() {
 		loading = true;
@@ -57,7 +66,7 @@
 			cat = await api.getCatechumene(id);
 			const [enrs, hist, ys, cls, lvls, sites] = await Promise.all([
 				api.getEnrollments({ q: cat.identifiant, per_page: 100 }),
-				api.getCatechumeneHistory(id),
+				auth.user?.role === 'secretaire' ? Promise.resolve([]) : api.getCatechumeneHistory(id),
 				api.getYears(),
 				api.getClasses({}),
 				api.getLevels(),
@@ -79,18 +88,26 @@
 				classe = cls.find((c) => c.id === enrollment!.class_id) ?? null;
 				site = sites.find((s) => s.id === enrollment!.site_id) ?? null;
 				level = lvls.find((l) => l.id === enrollment!.level_id) ?? null;
-				if (classe?.catechiste_id) {
-					const users = await api.getUsers();
-					catechiste = users.find((u) => u.id === classe?.catechiste_id) ?? null;
+				if (auth.user?.role !== 'secretaire') {
+					if (classe?.catechiste_id) {
+						const users = await api.getUsers();
+						catechiste = users.find((u) => u.id === classe?.catechiste_id) ?? null;
+					}
+					const results = await api.getResults({ class_id: enrollment.class_id, year_id: enrollment.year_id });
+					result = results.find((r) => r.enrollment_id === enrollment!.id) ?? null;
+					attendances = await api.getAttendances(enrollment.id);
+					grades = await api.getGrades(enrollment.id);
+					activites = await api.getCatechumeneActivites(id);
+				} else {
+					statutPaiement = await api.getStatutPaiement(id);
+					const pays = await api.getPaiements({ q: cat.identifiant, per_page: 50 });
+					paiements = pays.data.filter((p) => p.catechumene_id === id);
 				}
-				const results = await api.getResults({ class_id: enrollment.class_id, year_id: enrollment.year_id });
-				result = results.find((r) => r.enrollment_id === enrollment!.id) ?? null;
-				attendances = await api.getAttendances(enrollment.id);
-				grades = await api.getGrades(enrollment.id);
-				activites = await api.getCatechumeneActivites(id);
 			}
 			contact = cat.contact_tuteur;
 			email = cat.email ?? '';
+			editNom = cat.nom;
+			editPrenoms = cat.prenoms;
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Erreur';
 		} finally {
@@ -120,6 +137,17 @@
 	const canEditContact = $derived(
 		auth.user?.role === 'catechiste' || auth.user?.role === 'cure' || auth.user?.role === 'responsable_local'
 	);
+
+	async function saveIdentite() {
+		if (!cat) return;
+		try {
+			cat = await api.updateCatechumeneIdentite(cat.id, { nom: editNom, prenoms: editPrenoms });
+			ui.toast('Identité corrigée', 'success');
+			identiteOpen = false;
+		} catch (e) {
+			ui.toast(e instanceof Error ? e.message : 'Erreur', 'error');
+		}
+	}
 
 	$effect(() => {
 		void id;
@@ -151,6 +179,9 @@
 				{#if canEditContact}
 					<Button variant="secondary" onclick={() => (contactOpen = true)}>Corriger les coordonnées</Button>
 				{/if}
+				{#if isSecretaire}
+					<Button variant="secondary" onclick={() => (identiteOpen = true)}>Corriger l’identité</Button>
+				{/if}
 			</div>
 		</Card>
 
@@ -172,6 +203,20 @@
 					</div>
 				</dl>
 			</Card>
+			{#if auth.user?.role === 'secretaire'}
+				<Card title="Paiement">
+					<p>{statutPaiement?.paye ? 'Payé' : 'En attente de paiement'}</p>
+					{#if statutPaiement?.code_inscription}<p class="font-mono text-sm">{statutPaiement.code_inscription}</p>{/if}
+					<div class="mt-3 space-y-2">
+						{#each paiements as p (p.id)}
+							<div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+								<span>{p.numero_recu} · {p.statut}</span>
+								<Button variant="secondary" onclick={async () => openBlob(await api.downloadRecu(p.id))}>Réimprimer le reçu</Button>
+							</div>
+						{/each}
+					</div>
+				</Card>
+			{:else}
 			<Card title="Indicateurs de l'année">
 				<div class="flex flex-wrap items-center gap-6">
 					<ProgressRing value={result?.taux_presence ?? 0} />
@@ -190,8 +235,10 @@
 					</div>
 				</div>
 			</Card>
+			{/if}
 		</div>
 
+		{#if auth.user?.role !== 'secretaire'}
 		<Tabs
 			bind:value={tab}
 			tabs={[
@@ -276,8 +323,17 @@
 				</div>
 			{/if}
 		{/if}
+		{/if}
 	{/if}
 </div>
+
+<Modal bind:open={identiteOpen} title="Corriger l’identité">
+	<div class="space-y-3">
+		<Input label="Nom" bind:value={editNom} />
+		<Input label="Prénoms" bind:value={editPrenoms} />
+		<Button class="w-full" onclick={saveIdentite}>Enregistrer</Button>
+	</div>
+</Modal>
 
 <Modal bind:open={contactOpen} title="Corriger les coordonnées">
 	<div class="space-y-3">

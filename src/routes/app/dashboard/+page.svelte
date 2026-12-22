@@ -11,7 +11,8 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import YearStatusStepper from '#lib/components/domain/YearStatusStepper.svelte';
 	import { formatDate, formatPercent } from '#lib/utils/format';
-	import type { Site, Classe, CatechumeneActivites } from '#lib/api';
+	import type { Site, Classe, CatechumeneActivites, SecretaireDashboard, StatutPaiementFamille, DirecteurPaiementsTotaux } from '#lib/api';
+	import { formatFcfa, openBlob } from '#lib/utils/format';
 	import { Users, CalendarCheck, Award } from '@lucide/svelte';
 	import { can } from '#lib/utils/permissions';
 	let data = $state<any>(null);
@@ -20,6 +21,8 @@
 	let loading = $state(true);
 	let matrix = $state<{ sites: Site[]; classes: Classe[]; users: Map<number, string>; presence: Record<number, number> } | null>(null);
 	let activites = $state<CatechumeneActivites | null>(null);
+	let paiementFamille = $state<StatutPaiementFamille | null>(null);
+	let totauxDirecteur = $state<DirecteurPaiementsTotaux | null>(null);
 	async function loadMatrix(yearId: number) {
 		const [sites, classes, users, results] = await Promise.all([
 			api.getSites(),
@@ -50,11 +53,16 @@
 			const role = auth.user!.role;
 			if (role === 'cure' || role === 'directeur') void loadMatrix(year.id);
 			if (role === 'cure') data = await api.getCureDashboard();
-			else if (role === 'directeur') data = await api.getDirecteurDashboard();
+			else if (role === 'directeur') {
+				data = await api.getDirecteurDashboard();
+				totauxDirecteur = await api.getDirecteurPaiementsTotaux();
+			}
 			else if (role === 'catechiste') data = await api.getCatechisteDashboard();
 			else if (role === 'responsable_local') data = await api.getSiteDashboard(auth.user!.site_id || 2);
+			else if (role === 'secretaire') data = await api.getSecretaireDashboard();
 			else if (role === 'catechumene') {
 				data = await api.getCatechumeneDashboard();
+				paiementFamille = await api.getStatutPaiement();
 				const enrs = await api.getEnrollments({ q: auth.user!.identifiant, per_page: 10 });
 				const mine = enrs.data.find((e) => e.catechumene.identifiant === auth.user!.identifiant);
 				if (mine) activites = await api.getCatechumeneActivites(mine.catechumene.id);
@@ -106,6 +114,13 @@
 			{#if auth.user?.role === 'responsable_local'}
 				<a href="/app/presences"><Button variant="accent">Présences</Button></a>
 			{/if}
+			{#if auth.user?.role === 'secretaire'}
+				<a href="/app/inscription"><Button variant="accent">Nouvelle inscription</Button></a>
+			{/if}
+			{#if auth.user?.role === 'cure'}
+				<a href="/app/paiements"><Button variant="accent">Paiements</Button></a>
+				<a href="/app/derogations"><Button variant="accent">Dérogations</Button></a>
+			{/if}
 		</div>
 	</section>
 	{#if loading}<div class="space-y-3"><Skeleton class="h-24" /><Skeleton class="h-40" /></div>
@@ -127,13 +142,16 @@
 				{/each}
 			</div>
 		</Card>
+		<div class="grid gap-4 sm:grid-cols-2">
+			<StatCard label="Réinscriptions en attente" value={data.reinscriptions_en_attente ?? 0} />
+			<StatCard label="Dérogations à traiter" value={data.derogations_a_traiter ?? 0} />
+		</div>
 		<Card title="Avancement de la clôture"><YearStatusStepper status={data.avancement_cloture.statut} /><p class="mt-3 text-sm text-[var(--color-muted)]">{data.avancement_cloture.pct} % prêt</p></Card>
 	{:else if auth.user?.role === 'catechiste' && data}
 		<div class="grid gap-4 md:grid-cols-2">
 			<Card title="Ma classe" subtitle={data.classe?.nom || 'Aucune classe'}>
 				<p class="text-3xl font-serif text-[var(--color-primary)]">{data.classe?.effectif ?? 0} <span class="text-base font-sans text-[var(--color-muted)]">élèves</span></p>
 				<div class="mt-4 flex flex-wrap gap-2">
-					<a href="/app/catechumene/nouveau"><Button>Créer un catéchumène</Button></a>
 					<a href="/app/ma-classe"><Button variant="secondary">Voir la classe</Button></a>
 				</div>
 			</Card>
@@ -167,16 +185,48 @@
 				<div class="h-2 rounded-full bg-[var(--color-border)]"><div class="h-full rounded-full bg-[var(--color-accent)]" style="width:{e.pct}%"></div></div></div>
 			{/each}
 		</Card>
+		{#if totauxDirecteur}
+			<Card title="Paiements (totaux)">
+				<p>Encaissé : <strong>{formatFcfa(totauxDirecteur.encaisse_total)}</strong></p>
+				<p class="text-sm text-[var(--color-muted)]">{totauxDirecteur.nombre_paiements} paiement(s) · {totauxDirecteur.reinscriptions_en_attente} réinscription(s) en attente</p>
+			</Card>
+		{/if}
 		<Card title="Délibération par niveau">
 			{#each data.deliberation_par_niveau as l}
 				<div class="mb-3"><div class="mb-1 flex justify-between text-sm"><span>{l.libelle}</span><span>{l.pct}%</span></div>
 				<div class="h-2 rounded-full bg-[var(--color-border)]"><div class="h-full rounded-full bg-[var(--color-primary)]" style="width:{l.pct}%"></div></div></div>
 			{/each}
 		</Card>
+	{:else if auth.user?.role === 'secretaire' && data}
+		{@const dash = data as SecretaireDashboard}
+		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+			<StatCard label="Encaissé du jour" value={formatFcfa(dash.encaisse_jour)} />
+			<StatCard label="Encaissé de la semaine" value={formatFcfa(dash.encaisse_semaine)} />
+			<StatCard label="Encaissé de l'année" value={formatFcfa(dash.encaisse_annee)} />
+			<StatCard label="Inscriptions" value={dash.nb_inscriptions} />
+		</div>
+		<Card title="Réinscriptions en attente" subtitle={dash.reinscriptions_en_attente + ' dossier(s)'}>
+			{#each dash.file_reinscriptions as e (e.id)}
+				<a class="mb-2 flex items-center justify-between rounded-xl border border-[var(--color-border)] p-3" href="/app/reinscriptions">
+					<span>{e.catechumene.prenoms} {e.catechumene.nom}</span>
+					<span class="text-sm text-[var(--color-primary)]">Encaisser</span>
+				</a>
+			{:else}
+				<p class="text-sm text-[var(--color-muted)]">Aucune réinscription en attente</p>
+			{/each}
+		</Card>
+		<Card title="Dernières inscriptions">
+			{#each dash.dernieres_inscriptions as p (p.id)}
+				<p class="text-sm">{p.catechumene_prenoms} {p.catechumene_nom} · {p.code_inscription} · {formatFcfa(p.montant_total)}</p>
+			{:else}
+				<p class="text-sm text-[var(--color-muted)]">Aucune inscription récente</p>
+			{/each}
+		</Card>
 	{:else if auth.user?.role === 'responsable_local' && data}
-		<div class="grid gap-4 sm:grid-cols-2">
+		<div class="grid gap-4 sm:grid-cols-3">
 			<StatCard label="Admis provisoires" value={data.resultats_provisoires.admis} />
 			<StatCard label="Refusés provisoires" value={data.resultats_provisoires.refuses} />
+			<StatCard label="Réinscriptions en attente" value={data.reinscriptions_en_attente ?? 0} hint="Sans noms ni montants" />
 		</div>
 		<Card title="Présence par classe">
 			{#each data.presence_par_classe as c}
@@ -205,6 +255,15 @@
 		<div class="flex flex-wrap gap-2">
 			<a href="/app/mes-evenements"><Button variant="secondary">Mes événements</Button></a>
 		</div>
+		{#if paiementFamille}
+			<Card title="Paiement">
+				<p>{paiementFamille.paye ? 'Payé' : 'En attente de paiement'}</p>
+				{#if paiementFamille.date_paiement}<p class="text-sm text-[var(--color-muted)]">Date : {formatDate(paiementFamille.date_paiement)}</p>{/if}
+				{#if paiementFamille.paiement_id}
+					<Button class="mt-3" variant="secondary" onclick={async () => openBlob(await api.downloadRecu(paiementFamille!.paiement_id!))}>Télécharger le reçu</Button>
+				{/if}
+			</Card>
+		{/if}
 		{#if activites}
 			<Card title="Mes mouvements">
 				{#each activites.mouvements as m (m.mouvement.id)}

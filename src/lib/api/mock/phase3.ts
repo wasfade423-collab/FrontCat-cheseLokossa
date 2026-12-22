@@ -1,3 +1,4 @@
+import QRCode from 'qrcode';
 import { ApiClientError } from '../client';
 import { escapeHtml } from '../../utils/format';
 import type {
@@ -1012,7 +1013,7 @@ export function createPhase3Api(ctx: MockCtx) {
 			const cls = enr ? db.classes.find((c) => c.id === enr.class_id) : undefined;
 			const site = enr ? db.sites.find((s) => s.id === enr.site_id) : undefined;
 			const initials = `${cat.prenoms.charAt(0)}${cat.nom.charAt(0)}`.toUpperCase();
-			const qr = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(cat.identifiant)}`;
+			const qr = await QRCode.toString(cat.identifiant, { type: 'svg', margin: 1, width: 120 });
 			return htmlBlob(
 				'Carte du catéchumène',
 				`<div class="carte">
@@ -1028,7 +1029,7 @@ export function createPhase3Api(ctx: MockCtx) {
 						<p>${escapeHtml(cls?.nom ?? '')}</p>
 						<p>${escapeHtml(site?.nom ?? '')} · ${escapeHtml(year.libelle)}</p>
 					</div>
-					<img class="qr" src="${qr}" alt="QR ${escapeHtml(cat.identifiant)}" />
+					<div class="qr">${qr}</div>
 				</div>`,
 				`.carte{display:flex;gap:1rem;align-items:center;border:2px solid #1F3A5F;border-radius:1rem;padding:1rem}
 				.photo{width:88px;height:88px;border-radius:12px;background:#1F3A5F;color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.6rem;overflow:hidden}

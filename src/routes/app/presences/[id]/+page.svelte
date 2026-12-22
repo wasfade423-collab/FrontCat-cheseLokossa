@@ -186,10 +186,3 @@
 		</div>
 	{/if}
 </div>
-{#if auth.user?.role === 'catechiste'}
-	<a
-		href="/app/catechumene/nouveau"
-		class="fixed bottom-24 right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-accent)] text-[var(--color-text)] shadow-lg lg:hidden"
-		aria-label="Créer">+</a
-	>
-{/if}

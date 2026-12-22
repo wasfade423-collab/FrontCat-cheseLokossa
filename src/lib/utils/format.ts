@@ -42,3 +42,8 @@ export function downloadBlob(blob: Blob, filename: string) {
 	a.click();
 	URL.revokeObjectURL(url);
 }
+
+export function openBlob(blob: Blob) {
+	const url = URL.createObjectURL(blob);
+	window.open(url, '_blank');
+}
