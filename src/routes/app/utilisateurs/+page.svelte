@@ -47,7 +47,8 @@
 		cure: 'Curé créé avec succès',
 		admin: 'Administrateur créé avec succès',
 		parent: 'Parent créé avec succès',
-		responsable_mouvement: 'Responsable de mouvement créé avec succès'
+		responsable_mouvement: 'Responsable de mouvement créé avec succès',
+		secretaire: 'Secrétaire créé avec succès'
 	};
 
 	async function load() {

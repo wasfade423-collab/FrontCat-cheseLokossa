@@ -68,7 +68,20 @@ import type {
 	ParentEnfantPresences,
 	ParentCalendarItem,
 	CatechumeneActivites,
-	EmailOutboxItem
+	EmailOutboxItem,
+	LaunchYearResult,
+	Tarifs,
+	InscriptionInput,
+	InscriptionResult,
+	ReinscriptionInput,
+	Paiement,
+	CodeVerification,
+	DemandeDerogation,
+	PaiementsDashboard,
+	DirecteurPaiementsTotaux,
+	SecretaireDashboard,
+	StatutPaiementFamille,
+	UpdateCatechumeneIdentiteInput
 } from './types';
 
 export const realApi: Api = {
@@ -112,7 +125,7 @@ export const realApi: Api = {
 		}),
 
 	launchYear: (yearId) =>
-		apiRequest<Year>(`/years/${yearId}/launch`, { method: 'POST' }),
+		apiRequest<LaunchYearResult>(`/years/${yearId}/launch`, { method: 'POST' }),
 
 	openDeliberation: (yearId) =>
 		apiRequest<Year>(`/years/${yearId}/open-deliberation`, { method: 'POST' }),
@@ -188,6 +201,7 @@ export const realApi: Api = {
 				class_id: params?.class_id,
 				site_id: params?.site_id,
 				level_id: params?.level_id,
+				statut: params?.statut,
 				q: params?.q,
 				page: params?.page,
 				per_page: params?.per_page
@@ -530,6 +544,84 @@ export const realApi: Api = {
 		apiRequest<CatechumeneActivites>(`/catechumens/${catechumeneId}/activites`),
 
 	getEmailOutbox: () => apiRequest<EmailOutboxItem[]>('/debug/emails'),
+
+	getTarifs: (yearId) => apiRequest<Tarifs>(`/years/${yearId}/tarifs`),
+
+	updateTarifs: (yearId, data) =>
+		apiRequest<Tarifs>(`/years/${yearId}/tarifs`, { method: 'PUT', body: data }),
+
+	createInscription: (data: InscriptionInput) =>
+		apiRequest<InscriptionResult>('/inscriptions', { method: 'POST', body: data }),
+
+	createReinscription: (data: ReinscriptionInput) =>
+		apiRequest<InscriptionResult>('/reinscriptions', { method: 'POST', body: data }),
+
+	searchCatechumenes: (q) => apiRequest<Catechumene[]>('/catechumens', { query: { q } }),
+
+	updateCatechumeneIdentite: (id, data: UpdateCatechumeneIdentiteInput) =>
+		apiRequest<Catechumene>(`/catechumens/${id}`, { method: 'PUT', body: data }),
+
+	getPaiements: (params) =>
+		apiRequest<PaginatedResponse<Paiement>>('/paiements', {
+			query: {
+				year_id: params?.year_id,
+				site_id: params?.site_id,
+				statut: params?.statut,
+				type: params?.type,
+				q: params?.q,
+				page: params?.page,
+				per_page: params?.per_page,
+				from: params?.from,
+				to: params?.to
+			}
+		}),
+
+	annulerPaiement: (id, motif) =>
+		apiRequest<Paiement>(`/paiements/${id}/annuler`, { method: 'POST', body: { motif } }),
+
+	corrigerPaiementCure: (id, motif) =>
+		apiRequest<Paiement>(`/paiements/${id}/corriger`, { method: 'POST', body: { motif } }),
+
+	downloadRecu: (paiementId) => apiRequestBlob(`/paiements/${paiementId}/recu`),
+
+	downloadFicheAcces: (paiementId) => apiRequestBlob(`/paiements/${paiementId}/fiche-acces`),
+
+	verifyInscriptionCode: (code) =>
+		apiRequest<CodeVerification>(`/inscriptions/by-code/${encodeURIComponent(code)}`),
+
+	getDerogations: (params) =>
+		apiRequest<DemandeDerogation[]>('/derogations', { query: { statut: params?.statut } }),
+
+	accorderDerogation: (id, motif) =>
+		apiRequest<DemandeDerogation>(`/derogations/${id}/accorder`, {
+			method: 'POST',
+			body: { motif }
+		}),
+
+	refuserDerogation: (id, motif) =>
+		apiRequest<DemandeDerogation>(`/derogations/${id}/refuser`, {
+			method: 'POST',
+			body: { motif }
+		}),
+
+	getPaiementsDashboard: () => apiRequest<PaiementsDashboard>('/dashboards/paiements'),
+
+	getDirecteurPaiementsTotaux: () =>
+		apiRequest<DirecteurPaiementsTotaux>('/dashboards/paiements/totaux'),
+
+	exportPaiementsCsv: (params) =>
+		apiRequestBlob('/exports/paiements.csv', {
+			query: { year_id: params?.year_id, site_id: params?.site_id }
+		}),
+
+	getSecretaireDashboard: () => apiRequest<SecretaireDashboard>('/dashboards/secretaire'),
+
+	getStatutPaiement: (catechumeneId) =>
+		apiRequest<StatutPaiementFamille>('/paiements/statut', {
+			query: { catechumene_id: catechumeneId }
+		}),
+
+	downloadCarte: (catechumeneId) => apiRequestBlob(`/catechumens/${catechumeneId}/carte`),
 
 	resetDemoData: async () => {
 		throw new Error("resetDemoData n'est disponible qu'en mode mock");

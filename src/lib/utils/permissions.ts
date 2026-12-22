@@ -10,30 +10,30 @@ const ALL_STAFF: Role[] = [
 ];
 
 const routes: Record<string, Role[]> = {
-	'/app/dashboard': [...ALL_STAFF, 'parent', 'responsable_mouvement'],
+	'/app/dashboard': [...ALL_STAFF, 'parent', 'responsable_mouvement', 'secretaire'],
 	'/app/ma-classe': ['catechiste'],
-	'/app/catechumene/nouveau': ['catechiste'],
+	'/app/catechumene/nouveau': [],
 	'/app/seances': ['catechiste'],
 	'/app/presences': ['catechiste', 'cure', 'responsable_local'],
 	'/app/notes': ['catechiste'],
 	'/app/evaluations': ['catechiste', 'directeur', 'responsable_local', 'catechumene'],
 	'/app/station': ['responsable_local'],
 	'/app/resultats': ['responsable_local', 'cure', 'directeur'],
-	'/app/parametres-annee': ['directeur'],
+	'/app/parametres-annee': ['directeur', 'cure'],
 	'/app/deliberation': ['directeur', 'cure', 'responsable_local'],
 	'/app/suivi-presences': ['cure'],
 	'/app/validations': ['cure'],
 	'/app/nominations': ['cure'],
 	'/app/cycle-annee': ['cure'],
-	'/app/catechumenes': ['cure', 'admin', 'responsable_local'],
+	'/app/catechumenes': ['cure', 'admin', 'responsable_local', 'secretaire'],
 	'/app/mes-presences': ['catechumene'],
 	'/app/mes-notes': ['catechumene'],
 	'/app/historique': ['catechumene'],
 	'/app/documents': ['catechumene', 'parent'],
 	'/app/utilisateurs': ['admin', 'cure'],
 	'/app/audit': ['admin'],
-	'/app/profil': [...ALL_STAFF, 'parent', 'responsable_mouvement'],
-	'/app/sync': [...ALL_STAFF, 'parent', 'responsable_mouvement'],
+	'/app/profil': [...ALL_STAFF, 'parent', 'responsable_mouvement', 'secretaire'],
+	'/app/sync': [...ALL_STAFF, 'parent', 'responsable_mouvement', 'secretaire'],
 	'/app/evenements': [
 		'cure',
 		'directeur',
@@ -44,12 +44,24 @@ const routes: Record<string, Role[]> = {
 	],
 	'/app/mouvements': ['cure', 'directeur', 'responsable_local'],
 	'/app/mes-mouvements': ['responsable_mouvement', 'catechiste', 'responsable_local'],
-	'/app/parents': ['cure', 'responsable_local', 'catechiste'],
+	'/app/parents': ['cure', 'responsable_local', 'catechiste', 'secretaire'],
 	'/app/enfants': ['parent'],
 	'/app/enfant': ['parent'],
 	'/app/calendrier': ['parent'],
-	'/app/notifications': ['parent', 'catechumene', 'catechiste', 'responsable_local', 'cure', 'directeur'],
-	'/app/mes-evenements': ['catechumene']
+	'/app/notifications': [
+		'parent',
+		'catechumene',
+		'catechiste',
+		'responsable_local',
+		'cure',
+		'directeur',
+		'secretaire'
+	],
+	'/app/mes-evenements': ['catechumene'],
+	'/app/inscription': ['secretaire'],
+	'/app/reinscriptions': ['secretaire', 'cure'],
+	'/app/paiements': ['secretaire', 'cure', 'directeur'],
+	'/app/derogations': ['cure']
 };
 
 export function can(
@@ -59,8 +71,11 @@ export function can(
 ): boolean {
 	if (!role) return false;
 	if (path.startsWith('/debug')) return import.meta.env.DEV;
+	if (path === '/app/catechumene/nouveau' || path.startsWith('/app/catechumene/nouveau')) {
+		return false;
+	}
 	if (/^\/app\/catechumenes\/[^/]+$/.test(path)) {
-		return ['catechiste', 'responsable_local', 'cure', 'admin'].includes(role);
+		return ['catechiste', 'responsable_local', 'cure', 'admin', 'secretaire'].includes(role);
 	}
 	if (path === '/app/mes-mouvements' || path.startsWith('/app/mes-mouvements/')) {
 		if (role === 'responsable_mouvement') return true;
@@ -80,7 +95,7 @@ export function canAction(role: Role | undefined | null, action: string): boolea
 	const map: Record<string, Role[]> = {
 		saisir_presences: ['catechiste', 'cure'],
 		saisir_notes: ['catechiste'],
-		creer_catechumene: ['catechiste'],
+		creer_catechumene: [],
 		deliberer: ['directeur'],
 		recaler: ['cure'],
 		valider: ['cure'],
@@ -89,7 +104,10 @@ export function canAction(role: Role | undefined | null, action: string): boolea
 		gerer_users: ['admin', 'cure'],
 		creer_evenement: ['cure', 'directeur'],
 		creer_mouvement: ['responsable_local'],
-		creer_parent: ['catechiste', 'cure']
+		creer_parent: ['secretaire', 'cure'],
+		inscrire: ['secretaire'],
+		fixer_tarifs: ['cure'],
+		traiter_derogation: ['cure']
 	};
 	return map[action]?.includes(role) ?? false;
 }

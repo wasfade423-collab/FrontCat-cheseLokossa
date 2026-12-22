@@ -813,7 +813,13 @@ export function createPhase2Api(ctx: MockCtx) {
 			await ctx.delay();
 			const db = await ctx.ready();
 			const user = ctx.requireUser(db);
-			if (user.role !== 'cure' && user.role !== 'responsable_local' && user.role !== 'admin' && user.role !== 'catechiste') {
+			if (
+				user.role !== 'cure' &&
+				user.role !== 'responsable_local' &&
+				user.role !== 'admin' &&
+				user.role !== 'catechiste' &&
+				user.role !== 'secretaire'
+			) {
 				throw new ApiClientError(403, 'Accès refusé');
 			}
 			const q = params.q?.toLowerCase().trim();
@@ -860,7 +866,11 @@ export function createPhase2Api(ctx: MockCtx) {
 			await ctx.delay();
 			const db = await ctx.ready();
 			const user = ctx.requireUser(db);
-			if (user.role !== 'catechiste' && user.role !== 'cure' && user.role !== 'admin') {
+			if (
+				user.role !== 'secretaire' &&
+				user.role !== 'cure' &&
+				user.role !== 'admin'
+			) {
 				throw new ApiClientError(403, 'Accès refusé');
 			}
 			const needle = q.toLowerCase().trim();
@@ -878,7 +888,10 @@ export function createPhase2Api(ctx: MockCtx) {
 			await ctx.delay();
 			const db = await ctx.ready();
 			const user = ctx.requireUser(db);
-			if (user.role !== 'catechiste' && user.role !== 'cure' && user.role !== 'admin') {
+			if (user.role === 'catechiste') {
+				throw new ApiClientError(403, 'Action réservée au secrétariat');
+			}
+			if (user.role !== 'secretaire' && user.role !== 'cure' && user.role !== 'admin') {
 				throw new ApiClientError(403, 'Accès refusé');
 			}
 			if (!data.nom?.trim() || !data.prenoms?.trim() || !data.email?.trim()) {

@@ -18,18 +18,22 @@ import type {
 	MouvementMembre,
 	NotificationPreferences,
 	ParentLink,
+	Paiement,
 	PresenceStatus,
 	Repetition,
 	RepetitionPresence,
 	Session,
 	SessionType,
 	Site,
+	Tarifs,
 	User,
-	Year
+	Year,
+	DemandeDerogation
 } from '../types';
 import { seedPhase2 } from './seed-phase2';
+import { seedPhase3 } from './seed-phase3';
 
-export const DB_KEY = 'catechese-demo-db-v5';
+export const DB_KEY = 'catechese-demo-db-v6';
 
 export interface DeliberationRecord {
 	decision_comite: Decision | null;
@@ -99,6 +103,18 @@ export interface DemoDb {
 	emailOutbox: EmailOutboxItem[];
 	/** client_id déjà appliqués par POST /sync (déduplication idempotente). */
 	syncProcessedClientIds: string[];
+	tarifs: Record<number, Tarifs>;
+	paiements: Paiement[];
+	derogations: DemandeDerogation[];
+	fichesAcces: Record<
+		number,
+		{
+			catechumene_identifiant: string;
+			catechumene_mdp: string;
+			parent_identifiant?: string;
+			parent_mdp?: string;
+		}
+	>;
 	nextIds: {
 		user: number;
 		catechumene: number;
@@ -114,6 +130,8 @@ export interface DemoDb {
 		repetition: number;
 		evenement: number;
 		email: number;
+		paiement: number;
+		derogation: number;
 	};
 }
 
@@ -632,6 +650,10 @@ function buildSeed(): DemoDb {
 		notificationPrefs: {},
 		emailOutbox: [],
 		syncProcessedClientIds: [],
+		tarifs: {},
+		paiements: [],
+		derogations: [],
+		fichesAcces: {},
 		nextIds: {
 			user: 30,
 			catechumene: catId,
@@ -646,10 +668,13 @@ function buildSeed(): DemoDb {
 			mouvement: 1,
 			repetition: 1,
 			evenement: 1,
-			email: 1
+			email: 1,
+			paiement: 1,
+			derogation: 1
 		}
 	};
 	seedPhase2(db, rand);
+	seedPhase3(db, rand);
 	return db;
 }
 
@@ -672,7 +697,8 @@ export function hydrateEnrollment(db: DemoDb, e: StoredEnrollment): Enrollment {
 		statut: e.statut,
 		seuil_moyenne: e.seuil_moyenne,
 		seuil_presence: e.seuil_presence,
-		poids_mouvements: e.poids_mouvements ?? 10
+		poids_mouvements: e.poids_mouvements ?? 10,
+		paiement_id: e.paiement_id
 	};
 }
 
@@ -688,6 +714,12 @@ export async function loadDb(): Promise<DemoDb> {
 				if (!stored.emailOutbox) stored.emailOutbox = [];
 				if (!stored.notificationPrefs) stored.notificationPrefs = {};
 				if (!stored.syncProcessedClientIds) stored.syncProcessedClientIds = [];
+				if (!stored.tarifs) stored.tarifs = {};
+				if (!stored.paiements) stored.paiements = [];
+				if (!stored.derogations) stored.derogations = [];
+				if (!stored.fichesAcces) stored.fichesAcces = {};
+				if (!stored.nextIds.paiement) stored.nextIds.paiement = 1;
+				if (!stored.nextIds.derogation) stored.nextIds.derogation = 1;
 				memory = stored;
 				return stored;
 			}

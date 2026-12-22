@@ -34,7 +34,11 @@
 		CalendarDays,
 		Music,
 		HeartHandshake,
-		Bell
+		Bell,
+		Wallet,
+		UserPlus,
+		RefreshCcw,
+		HandHeart
 	} from '@lucide/svelte';
 	import ThemeToggle from '#lib/components/ui/ThemeToggle.svelte';
 	import { portal, portalWhen } from '#lib/actions/portal';
@@ -68,7 +72,11 @@
 				{ href: '/app/parents', label: fr.nav.parents, icon: HeartHandshake },
 				{ href: '/app/enfants', label: fr.nav.enfants, icon: Users },
 				{ href: '/app/calendrier', label: fr.nav.calendrier, icon: CalendarDays },
-				{ href: '/app/notifications', label: fr.nav.notifications, icon: Bell }
+				{ href: '/app/notifications', label: fr.nav.notifications, icon: Bell },
+				{ href: '/app/inscription', label: fr.nav.inscription, icon: UserPlus },
+				{ href: '/app/reinscriptions', label: fr.nav.reinscriptions, icon: RefreshCcw },
+				{ href: '/app/paiements', label: fr.nav.paiements, icon: Wallet },
+				{ href: '/app/derogations', label: fr.nav.derogations, icon: HandHeart }
 			]
 		},
 		{
@@ -111,7 +119,8 @@
 		directeur: 'Directeur de la catéchèse',
 		admin: 'Administrateur',
 		parent: 'Parent / tuteur',
-		responsable_mouvement: 'Responsable de mouvement'
+		responsable_mouvement: 'Responsable de mouvement',
+		secretaire: 'Secrétaire paroissial'
 	};
 
 	const mini = $derived(collapsed && !open);

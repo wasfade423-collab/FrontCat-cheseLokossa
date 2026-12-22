@@ -18,6 +18,11 @@
 		if (!auth.user) { goto('/login'); return; }
 		if (auth.user.must_change_password) { goto('/change-password'); return; }
 		const path = page.url.pathname;
+		if (path === '/app/catechumene/nouveau' || path.startsWith('/app/catechumene/nouveau')) {
+			ui.toast('Action réservée au secrétariat', 'warning');
+			goto(homePathForRole(auth.user.role));
+			return;
+		}
 		if (!can(auth.user.role, path, auth.user)) {
 			ui.toast('Accès non autorisé pour votre rôle', 'warning');
 			goto(homePathForRole(auth.user.role));

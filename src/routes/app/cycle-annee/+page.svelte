@@ -9,6 +9,7 @@
 	let year = $state<Year | null>(null);
 	let issues = $state<ClosureIssue[]>([]);
 	let recap = $state<ClosureRecap | null>(null);
+	let launchRecap = $state<{ payees: number; attente: number } | null>(null);
 	let confirmClose = $state(false);
 	async function load() {
 		const years = await api.getYears();
@@ -32,13 +33,23 @@
 	{#if year}
 		<YearStatusStepper status={year.statut} />
 		<div class="flex flex-wrap gap-2">
-			<Button variant="secondary" onclick={async () => { year = await api.launchYear(year!.id); ui.toast('Année lancée', 'success'); }}>Lancer l'année</Button>
+			<Button variant="secondary" onclick={async () => {
+				const res = await api.launchYear(year!.id);
+				year = res.year;
+				launchRecap = { payees: res.reinscriptions_payees, attente: res.reinscriptions_en_attente };
+				ui.toast('Année lancée', 'success');
+			}}>Lancer l'année</Button>
 			<Button variant="secondary" onclick={async () => { year = await api.openDeliberation(year!.id); ui.toast('Délibération ouverte', 'success'); }}>Ouvrir la délibération</Button>
 			<Button disabled={issues.length > 0} onclick={() => (confirmClose = true)}>Clôturer</Button>
 		</div>
 		<Card title="Contrôle avant clôture" subtitle={issues.length + ' anomalie(s)'}>
 			<ClosureCheckList {issues} />
 		</Card>
+		{#if launchRecap}
+			<Card title="Récapitulatif du lancement">
+				<p>{launchRecap.payees} réinscriptions payées, {launchRecap.attente} en attente de paiement</p>
+			</Card>
+		{/if}
 		{#if recap}
 			<Card title="Récapitulatif de clôture">
 				<p>{recap.promus} promus · {recap.maintenus} maintenus · {recap.archives} archivés (niveau 5)</p>
