@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api, type Enrollment, type InscriptionResult, type PaiementMode, type Site, type Tarifs } from '#lib/api';
+	import { api, type Enrollment, type InscriptionResult, type PaiementMode, type Site, type Tarifs, type Year } from '#lib/api';
 	import { auth } from '#lib/stores/auth.svelte';
 	import { ui } from '#lib/stores/ui.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -13,6 +13,7 @@
 	import { formatFcfa, openBlob } from '#lib/utils/format';
 
 	let rows = $state<Enrollment[]>([]);
+	let years = $state<Year[]>([]);
 	let sites = $state<Site[]>([]);
 	let tarifs = $state<Tarifs | null>(null);
 	let q = $state('');
@@ -32,21 +33,24 @@
 
 	async function load() {
 		loading = true;
-		const years = await api.getYears();
-		const year = years.find((y) => y.statut !== 'cloturee') ?? years.at(-1)!;
+		years = await api.getYears();
+		const year =
+			years.find((y) => y.statut === 'ouverte' || y.statut === 'en_deliberation') ||
+			years.find((y) => y.statut === 'preparee') ||
+			years.at(-1)!;
 		sites = await api.getSites();
 		if (auth.user?.role === 'secretaire' || auth.user?.role === 'cure') {
 			tarifs = await api.getTarifs(year.id).catch(() => null);
 		}
+		const level = levelId === '' ? undefined : Number(levelId);
 		const res = await api.getEnrollments({
 			statut: 'en_attente_paiement',
-			year_id: year.id,
 			site_id: siteId ? Number(siteId) : undefined,
-			level_id: levelId ? Number(levelId) : undefined,
+			level_id: Number.isFinite(level) ? level : undefined,
 			q: q || undefined,
-			per_page: 200
+			per_page: 500
 		});
-		rows = res.data;
+		rows = res.data.filter((e) => e.statut === 'en_attente_paiement');
 		loading = false;
 	}
 
@@ -102,7 +106,7 @@
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div>
 						<p class="font-semibold">{e.catechumene.prenoms} {e.catechumene.nom}</p>
-						<p class="text-sm text-[var(--color-muted)]">{e.catechumene.identifiant} · Niveau {e.level_id}</p>
+						<p class="text-sm text-[var(--color-muted)]">{e.catechumene.identifiant} · Niveau {e.level_id} · {years.find((y) => y.id === e.year_id)?.libelle ?? ''}</p>
 					</div>
 					{#if canPay}<Button onclick={() => start(e)}>Encaisser</Button>{/if}
 				</div>

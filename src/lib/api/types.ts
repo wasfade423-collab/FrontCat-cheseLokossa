@@ -322,6 +322,8 @@ export interface ApiError {
 export interface AttendanceSyncPayload {
 	session_id: number;
 	items: Attendance[];
+	/** Motif obligatoire pour corriger une séance de plus de 7 jours. */
+	motif?: string;
 }
 
 export interface GradeSyncPayload {

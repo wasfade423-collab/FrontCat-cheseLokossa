@@ -770,6 +770,38 @@ export const mockApi: Api = {
 			}
 		}
 
+		if (nextYear) {
+			const pendingClosed = getStoredEnrollments(db).filter(
+				(e) => e.year_id === yearId && e.statut === 'en_attente_paiement'
+			);
+			for (const e of pendingClosed) {
+				const already = getStoredEnrollments(db).some(
+					(n) => n.catechumene_id === e.catechumene_id && n.year_id === nextYear.id
+				);
+				if (!already) {
+					const cls = findOrCreateClass(db, nextYear.id, e.level_id, e.site_id);
+					const settings = db.yearSettings[nextYear.id]?.find((s) => s.level_id === e.level_id);
+					const nextId = db.nextIds.enrollment++;
+					getStoredEnrollments(db).push({
+						id: nextId,
+						catechumene_id: e.catechumene_id,
+						class_id: cls.id,
+						year_id: nextYear.id,
+						level_id: e.level_id,
+						site_id: e.site_id,
+						statut: 'en_attente_paiement',
+						seuil_moyenne: settings?.seuil_moyenne ?? 10,
+						seuil_presence: settings?.seuil_presence ?? 75,
+						poids_mouvements: db.yearSettingsMeta[nextYear.id]?.poids_mouvements ?? 10
+					});
+					for (const d of db.derogations) {
+						if (d.enrollment_id === e.id && d.statut === 'en_attente') d.enrollment_id = nextId;
+					}
+				}
+				e.statut = 'archivee';
+			}
+		}
+
 		year.statut = 'cloturee';
 		if (nextYear) {
 			for (const u of db.users.filter((x) => x.role === 'catechiste')) {
@@ -2252,7 +2284,7 @@ export const mockApi: Api = {
 			try {
 				if (item.type === 'attendance') {
 					const payload = item.payload as AttendanceSyncPayload;
-					await mockApi.putSessionAttendances(payload.session_id, payload.items);
+					await mockApi.putSessionAttendances(payload.session_id, payload.items, payload.motif);
 				} else if (item.type === 'repetition_presence') {
 					const payload = item.payload as import('../types').RepetitionPresenceSyncPayload;
 					await mockApi.putRepetitionPresences(payload.repetition_id, payload.items, payload.motif);

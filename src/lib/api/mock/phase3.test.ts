@@ -289,4 +289,65 @@ describe('Phase 3 — inscriptions et paiements', () => {
 		expect(launched.reinscriptions_payees).toBeGreaterThan(0);
 		expect(launched.reinscriptions_en_attente).toBeGreaterThan(0);
 	});
+
+	it('reporte les réinscriptions impayées sur l’année suivante et les laisse filtrables par niveau', async () => {
+		await login('secretaire1');
+		const before = await mockApi.getEnrollments({
+			statut: 'en_attente_paiement',
+			year_id: 2,
+			per_page: 50
+		});
+		const level4 = before.data.filter((e) => e.level_id === 4);
+		expect(level4.length).toBeGreaterThan(0);
+		const pendingIds = before.data.map((e) => e.catechumene.id);
+
+		await login('cure', false);
+		await mockApi.openDeliberation(2);
+		await mockApi.closeYear(2);
+
+		await login('secretaire1', false);
+		const after = await mockApi.getEnrollments({ statut: 'en_attente_paiement', per_page: 200 });
+		for (const catechumeneId of pendingIds) {
+			expect(after.data.some((e) => e.catechumene.id === catechumeneId && e.year_id === 3)).toBe(true);
+		}
+		const afterLevel4 = after.data.filter((e) => e.level_id === 4);
+		expect(afterLevel4.length).toBeGreaterThan(0);
+	});
+
+	it('transmet le motif de correction d’une séance de plus de 7 jours, et refuse sans motif', async () => {
+		const user = await login('catechiste1');
+		getDb().validations = getDb().validations.filter(
+			(v) => !(v.scope === 'classe' && v.id === user.class_id)
+		);
+		const sessions = await mockApi.getSessions({ class_id: user.class_id! });
+		const old = sessions.find((s) => s.date === '2026-12-14' && s.presences_saisies);
+		expect(old).toBeTruthy();
+		const enrollments = await mockApi.getEnrollments({ class_id: user.class_id!, per_page: 50 });
+		const items = enrollments.data.map((e) => ({
+			enrollment_id: e.id,
+			statut: 'present' as const,
+			motif: null
+		}));
+
+		const refused = await mockApi.sync([
+			{
+				client_id: crypto.randomUUID(),
+				type: 'attendance',
+				payload: { session_id: old!.id, items },
+				created_at: new Date().toISOString()
+			}
+		]);
+		expect(refused.results[0]?.ok).toBe(false);
+		expect(refused.results[0]?.status).toBe(422);
+
+		const accepted = await mockApi.sync([
+			{
+				client_id: crypto.randomUUID(),
+				type: 'attendance',
+				payload: { session_id: old!.id, items, motif: 'Correction demandée par le responsable' },
+				created_at: new Date().toISOString()
+			}
+		]);
+		expect(accepted.results[0]).toMatchObject({ ok: true });
+	});
 });

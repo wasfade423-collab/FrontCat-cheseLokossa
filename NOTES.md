@@ -65,6 +65,8 @@ Mot de passe commun : `Demo1234`.
 - Pour démontrer la clôture, le seed de démo complète les présences, notes, validations et retraites de 2026-2027 et prépare l’année 2027-2028. Les contrôles réels de clôture restent inchangés.
 - Après clôture, le catéchiste est rattaché à sa classe de l’année suivante afin de constater qu’un élève réinscrit réapparaît après paiement.
 - Le QR de la carte encode uniquement l’identifiant du catéchumène (`kt…`), sans montant ni donnée de paiement.
+- À la clôture, les inscriptions encore `en_attente_paiement` ne sont pas promues : elles sont reportées sur l’année suivante, au même niveau, toujours en `en_attente_paiement`, et restent encaissables par le secrétaire. L’inscription de l’année close passe en `archivee`.
+- Le motif de correction d’une présence de plus de 7 jours voyage dans la file hors-ligne (`AttendanceSyncPayload.motif`) et doit être transmis à `PUT /sessions/{id}/attendances`.
 
 ## Feuille de route de test (Phase 3)
 
