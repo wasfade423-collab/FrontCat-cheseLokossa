@@ -28,4 +28,5 @@ export {
 export { setMockToken, getMockToken } from './mock/mockApi';
 export { loadDb, resetDb, getDb } from './mock/db';
 export type * from './types';
+export { isBlockingClosureIssue } from './types';
 export { mockApi, realApi };

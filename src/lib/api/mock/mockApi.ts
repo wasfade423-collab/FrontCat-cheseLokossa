@@ -1,6 +1,6 @@
 import { ApiClientError } from '../client';
 import { escapeHtml } from '../../utils/format';
-import { FUTURE_SESSION_MESSAGE, catechumeneDatesError, isFutureIso } from '../../utils/dates';
+import { FUTURE_SESSION_MESSAGE, catechumeneDatesError, isFutureIso, todayIso } from '../../utils/dates';
 import type {
 	Api,
 	Attendance,
@@ -48,7 +48,9 @@ import type {
 	NotificationPreferences,
 	LaunchYearResult
 } from '../types';
+import { isBlockingClosureIssue } from '../types';
 import {
+	enrollmentInscriptionDate,
 	getDb,
 	getStoredEnrollments,
 	hydrateEnrollment,
@@ -634,7 +636,11 @@ export const mockApi: Api = {
 			(e) => e.year_id === yearId && e.statut === 'active'
 		);
 		for (const ev of db.evaluations.filter((e) => e.year_id === yearId)) {
-			const expected = activeEnrs.filter((e) => ev.level_ids.includes(e.level_id));
+			// Un élève inscrit après l'évaluation n'est pas attendu à cette note.
+			const expected = activeEnrs.filter(
+				(e) =>
+					ev.level_ids.includes(e.level_id) && enrollmentInscriptionDate(db, e) <= ev.date
+			);
 			const grades = db.grades[ev.id] ?? [];
 			const missing = expected.filter(
 				(e) => !grades.some((g) => g.enrollment_id === e.id && (g.absent || g.note !== null))
@@ -644,7 +650,8 @@ export const mockApi: Api = {
 					code: 'notes_manquantes',
 					message: `${missing.length} note(s) manquante(s) pour « ${ev.intitule} »`,
 					evaluation_id: ev.id,
-					link: `/app/notes?evaluation_id=${ev.id}`
+					link: `/app/notes?evaluation_id=${ev.id}`,
+					bloquant: false
 				});
 			}
 		}
@@ -667,10 +674,12 @@ export const mockApi: Api = {
 		for (const ev of db.evenements.filter(
 			(e) => e.year_id === yearId && e.est_retraite && !e.annule && e.debut.slice(0, 10) <= today
 		)) {
+			const retraiteDate = ev.debut.slice(0, 10);
 			const concerned = getStoredEnrollments(db).filter(
 				(e) =>
 					e.year_id === yearId &&
 					e.statut === 'active' &&
+					enrollmentInscriptionDate(db, e) <= retraiteDate &&
 					(ev.portee.paroisse ||
 						ev.portee.site_ids.length === 0 ||
 						ev.portee.site_ids.includes(e.site_id)) &&
@@ -700,9 +709,10 @@ export const mockApi: Api = {
 		if (!year) throw new ApiClientError(404, 'Année introuvable');
 
 		const issues = await mockApi.closureCheck(yearId);
-		if (issues.length > 0) {
+		const blocking = issues.filter(isBlockingClosureIssue);
+		if (blocking.length > 0) {
 			throw new ApiClientError(422, 'Clôture impossible : anomalies restantes', {
-				closure: issues.map((i) => i.message)
+				closure: blocking.map((i) => i.message)
 			});
 		}
 
@@ -744,7 +754,8 @@ export const mockApi: Api = {
 							statut: 'en_attente_paiement',
 							seuil_moyenne: settings?.seuil_moyenne ?? 10,
 							seuil_presence: settings?.seuil_presence ?? 75,
-							poids_mouvements: db.yearSettingsMeta[nextYear.id]?.poids_mouvements ?? 10
+							poids_mouvements: db.yearSettingsMeta[nextYear.id]?.poids_mouvements ?? 10,
+							date_inscription: nextYear.date_debut
 						});
 					}
 				}
@@ -764,7 +775,8 @@ export const mockApi: Api = {
 						statut: 'en_attente_paiement',
 						seuil_moyenne: settings?.seuil_moyenne ?? 10,
 						seuil_presence: settings?.seuil_presence ?? 75,
-						poids_mouvements: db.yearSettingsMeta[nextYear.id]?.poids_mouvements ?? 10
+						poids_mouvements: db.yearSettingsMeta[nextYear.id]?.poids_mouvements ?? 10,
+						date_inscription: nextYear.date_debut
 					});
 				}
 			}
@@ -792,7 +804,8 @@ export const mockApi: Api = {
 						statut: 'en_attente_paiement',
 						seuil_moyenne: settings?.seuil_moyenne ?? 10,
 						seuil_presence: settings?.seuil_presence ?? 75,
-						poids_mouvements: db.yearSettingsMeta[nextYear.id]?.poids_mouvements ?? 10
+						poids_mouvements: db.yearSettingsMeta[nextYear.id]?.poids_mouvements ?? 10,
+						date_inscription: nextYear.date_debut
 					});
 					for (const d of db.derogations) {
 						if (d.enrollment_id === e.id && d.statut === 'en_attente') d.enrollment_id = nextId;
@@ -986,7 +999,8 @@ export const mockApi: Api = {
 				statut: 'active',
 				seuil_moyenne: settings?.seuil_moyenne ?? 10,
 				seuil_presence: settings?.seuil_presence ?? 75,
-				poids_mouvements: db.yearSettingsMeta[cls.year_id]?.poids_mouvements ?? 10
+				poids_mouvements: db.yearSettingsMeta[cls.year_id]?.poids_mouvements ?? 10,
+				date_inscription: todayIso()
 			});
 			user.site_id = cls.site_id;
 			user.class_id = cls.id;
@@ -1151,7 +1165,8 @@ export const mockApi: Api = {
 			statut: 'active',
 			seuil_moyenne: settings?.seuil_moyenne ?? 10,
 			seuil_presence: settings?.seuil_presence ?? 75,
-			poids_mouvements: db.yearSettingsMeta[cls.year_id]?.poids_mouvements ?? 10
+			poids_mouvements: db.yearSettingsMeta[cls.year_id]?.poids_mouvements ?? 10,
+			date_inscription: todayIso()
 		};
 		db.enrollments.push(stored);
 
@@ -1961,8 +1976,12 @@ export const mockApi: Api = {
 			});
 
 		const issues = await mockApi.closureCheck(year.id);
-		const maxIssues = Math.max(issues.length, 1);
-		const pct = Math.max(0, Math.min(100, Math.round((1 - issues.length / (maxIssues + 5)) * 100)));
+		const blockingIssues = issues.filter(isBlockingClosureIssue);
+		const maxIssues = Math.max(blockingIssues.length, 1);
+		const pct = Math.max(
+			0,
+			Math.min(100, Math.round((1 - blockingIssues.length / (maxIssues + 5)) * 100))
+		);
 
 		return {
 			kpis: {
@@ -1973,7 +1992,7 @@ export const mockApi: Api = {
 			repartition_stations,
 			classes_sans_saisie,
 			avancement_cloture: { pct, statut: year.statut },
-			alertes: issues.slice(0, 5).map((i) => ({
+			alertes: blockingIssues.slice(0, 5).map((i) => ({
 				type: i.code,
 				message: i.message,
 				link: i.link

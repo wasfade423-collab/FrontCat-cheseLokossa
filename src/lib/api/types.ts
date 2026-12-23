@@ -214,6 +214,16 @@ export interface ClosureIssue {
 	session_id?: number;
 	evenement_id?: number;
 	link: string;
+	/**
+	 * `false` = avertissement non bloquant (ex. notes manquantes).
+	 * Absent ou `true` = anomalie bloquante pour la clôture.
+	 */
+	bloquant?: boolean;
+}
+
+/** Une anomalie bloque la clôture sauf si `bloquant` vaut explicitement `false`. */
+export function isBlockingClosureIssue(issue: ClosureIssue): boolean {
+	return issue.bloquant !== false;
 }
 
 export interface CureDashboard {

@@ -168,7 +168,8 @@ export function seedPhase3(db: DemoDb, rand: () => number): void {
 			statut: 'en_attente_paiement',
 			seuil_moyenne: 10,
 			seuil_presence: 75,
-			poids_mouvements: 10
+			poids_mouvements: 10,
+			date_inscription: '2026-09-20'
 		};
 		db.enrollments.push(enrollment);
 
@@ -239,7 +240,8 @@ export function seedPhase3(db: DemoDb, rand: () => number): void {
 		statut: 'active',
 		seuil_moyenne: 10,
 		seuil_presence: 75,
-		poids_mouvements: 10
+		poids_mouvements: 10,
+		date_inscription: '2026-09-22'
 	};
 	db.enrollments.push(grantedEnr);
 	const grantedPay = makePaiement(db, rand, {

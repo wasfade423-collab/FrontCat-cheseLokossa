@@ -1,6 +1,6 @@
 import QRCode from 'qrcode';
 import { ApiClientError } from '../client';
-import { catechumeneDatesError } from '../../utils/dates';
+import { catechumeneDatesError, todayIso } from '../../utils/dates';
 import { escapeHtml } from '../../utils/format';
 import type {
 	Catechumene,
@@ -370,7 +370,8 @@ export function createPhase3Api(ctx: MockCtx) {
 				statut: derogation ? 'en_attente_paiement' : 'active',
 				seuil_moyenne: settings?.seuil_moyenne ?? 10,
 				seuil_presence: settings?.seuil_presence ?? 75,
-				poids_mouvements: db.yearSettingsMeta[cls.year_id]?.poids_mouvements ?? 10
+				poids_mouvements: db.yearSettingsMeta[cls.year_id]?.poids_mouvements ?? 10,
+				date_inscription: data.paiement.date_paiement || todayIso()
 			};
 			db.enrollments.push(stored);
 
@@ -535,6 +536,7 @@ export function createPhase3Api(ctx: MockCtx) {
 				db.derogations.push(demande);
 			} else {
 				stored.statut = 'active';
+				stored.date_inscription = data.date_paiement || todayIso();
 				for (const d of db.derogations) {
 					if (d.enrollment_id === stored.id && d.statut === 'en_attente') {
 						d.statut = 'refusee';
@@ -855,6 +857,7 @@ export function createPhase3Api(ctx: MockCtx) {
 			demande.decidee_par = user.id;
 			demande.date_decision = new Date().toISOString().slice(0, 10);
 			enr.statut = 'active';
+			enr.date_inscription = demande.date_decision;
 			const pending = db.paiements.find(
 				(p) => p.enrollment_id === enr.id && p.statut === 'en_attente' && p.mode === 'derogation'
 			);

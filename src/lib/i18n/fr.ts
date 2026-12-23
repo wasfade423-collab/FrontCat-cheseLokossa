@@ -72,7 +72,8 @@ export const fr = {
 		sessions: 'Aucune séance planifiée.',
 		grades: 'Aucune note saisie.',
 		results: 'Aucun résultat disponible.',
-		issues: 'Aucune anomalie. Vous pouvez clôturer.'
+		issues: 'Aucune anomalie. Vous pouvez clôturer.',
+		closureWarnings: 'Aucun blocage. Vous pouvez clôturer.'
 	},
 	offline: {
 		banner: 'Vous êtes hors ligne. Les saisies seront synchronisées au retour du réseau.',
