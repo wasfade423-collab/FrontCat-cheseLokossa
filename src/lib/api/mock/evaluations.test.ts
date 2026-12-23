@@ -126,6 +126,54 @@ describe('Évaluations — permissions, notifications et saisie 2027-2028', () =
 		expect(visible.some((e) => e.id === byCure.id)).toBe(true);
 	});
 
+	it('notifie catéchistes, catéchumènes, parents et responsable local à la création', async () => {
+		await login('directeur');
+		const evaluation = await mockApi.createEvaluation({
+			year_id: 2,
+			intitule: 'Évaluation destinataires',
+			date: '2026-12-21',
+			level_ids: [1, 2, 3, 4, 5],
+			coefficient: 1
+		});
+
+		await login('catechiste1', false);
+		expect(
+			(await mockApi.getNotifications()).some(
+				(n) => n.evaluation_id === evaluation.id && n.type === 'evaluation'
+			)
+		).toBe(true);
+
+		await login('kt001', false);
+		const ktNotifs = await mockApi.getNotifications();
+		expect(
+			ktNotifs.some(
+				(n) =>
+					n.evaluation_id === evaluation.id &&
+					n.type === 'evaluation' &&
+					/Évaluation destinataires/.test(n.message)
+			)
+		).toBe(true);
+
+		await login('parent1', false);
+		const parentNotifs = await mockApi.getNotifications();
+		expect(
+			parentNotifs.some(
+				(n) =>
+					n.evaluation_id === evaluation.id &&
+					n.type === 'evaluation' &&
+					n.catechumene_id != null
+			)
+		).toBe(true);
+
+		await login('responsable1', false);
+		const responsableNotifs = await mockApi.getNotifications();
+		expect(
+			responsableNotifs.some(
+				(n) => n.evaluation_id === evaluation.id && n.type === 'evaluation'
+			)
+		).toBe(true);
+	});
+
 	it('affiche l’évaluation de l’année 2027-2028 au catéchiste et enregistre les notes', async () => {
 		await openYear2027();
 		const { catechiste, pending } = await payCatechistClass();
@@ -154,6 +202,54 @@ describe('Évaluations — permissions, notifications et saisie 2027-2028', () =
 		const notifs = await mockApi.getNotifications();
 		expect(notifs.some((n) => n.evaluation_id === evaluation.id && n.type === 'evaluation')).toBe(true);
 
+		await login('responsable1', false);
+		expect(
+			(await mockApi.getNotifications()).some(
+				(n) => n.evaluation_id === evaluation.id && n.type === 'evaluation'
+			)
+		).toBe(true);
+
+		const paidWithParent = getDb().enrollments.find(
+			(e) =>
+				e.year_id === 3 &&
+				e.statut === 'active' &&
+				getDb().parentLinks.some((l) => l.catechumene_id === e.catechumene_id)
+		);
+		expect(paidWithParent).toBeTruthy();
+		const parentLink = getDb().parentLinks.find((l) => l.catechumene_id === paidWithParent!.catechumene_id)!;
+		const parentUser = getDb().users.find((u) => u.id === parentLink.parent_id)!;
+		await login(parentUser.identifiant, false);
+		expect(
+			(await mockApi.getNotifications()).some(
+				(n) => n.evaluation_id === evaluation.id && n.type === 'evaluation'
+			)
+		).toBe(true);
+
+		const paidWithAccount = getDb().enrollments.find((e) => {
+			if (e.year_id !== 3 || e.statut !== 'active') return false;
+			const cat = getDb().catechumenes.find((c) => c.id === e.catechumene_id);
+			return !!cat && getDb().users.some((u) => u.identifiant === cat.identifiant && u.role === 'catechumene');
+		});
+		if (paidWithAccount) {
+			const cat = getDb().catechumenes.find((c) => c.id === paidWithAccount.catechumene_id)!;
+			const catAccount = getDb().users.find((u) => u.identifiant === cat.identifiant)!;
+			if (!catAccount.must_change_password) {
+				await login(cat.identifiant, false);
+				expect(
+					(await mockApi.getNotifications()).some(
+						(n) => n.evaluation_id === evaluation.id && n.type === 'evaluation'
+					)
+				).toBe(true);
+			} else {
+				expect(
+					(getDb().notifications[catAccount.id] ?? []).some(
+						(n) => n.evaluation_id === evaluation.id && n.type === 'evaluation'
+					)
+				).toBe(true);
+			}
+		}
+
+		await login('catechiste1', false);
 		const classe = await mockApi.getEnrollments({ class_id: me.class_id!, per_page: 200 });
 		expect(classe.data.length).toBeGreaterThan(0);
 		const items = classe.data.map((e, i) => ({

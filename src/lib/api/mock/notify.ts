@@ -190,13 +190,14 @@ export function notifyEvaluationCreated(db: DemoDb, ev: Evaluation): void {
 	const dateFr = formatFrDate(ev.date);
 	const titre = 'Nouvelle évaluation';
 	const catechisteMessage = `L'évaluation « ${ev.intitule} » a été créée pour le ${dateFr}. Connectez-vous pour saisir les notes de vos élèves.`;
+	const familleMessage = `L'évaluation « ${ev.intitule} » est planifiée le ${dateFr}.`;
 	const yearClasses = db.classes.filter(
 		(c) => c.year_id === ev.year_id && ev.level_ids.includes(c.level_id)
 	);
-	const notified = new Set<number>();
+	const notifiedStaff = new Set<number>();
 	for (const cls of yearClasses) {
-		if (cls.catechiste_id && !notified.has(cls.catechiste_id)) {
-			notified.add(cls.catechiste_id);
+		if (cls.catechiste_id && !notifiedStaff.has(cls.catechiste_id)) {
+			notifiedStaff.add(cls.catechiste_id);
 			pushNotification(db, cls.catechiste_id, {
 				titre,
 				message: catechisteMessage,
@@ -206,15 +207,27 @@ export function notifyEvaluationCreated(db: DemoDb, ev: Evaluation): void {
 			const catechiste = db.users.find((u) => u.id === cls.catechiste_id);
 			sendSimulatedEmail(db, catechiste?.email, titre, catechisteMessage);
 		}
-		const responsableId = db.siteResponsables[cls.site_id];
-		if (responsableId && !notified.has(responsableId)) {
-			notified.add(responsableId);
-			pushNotification(db, responsableId, {
+	}
+
+	const concernedSiteIds = new Set(yearClasses.map((c) => c.site_id));
+	const responsableMessage = `L'évaluation « ${ev.intitule} » a été créée pour le ${dateFr}. Les catéchistes de votre site peuvent maintenant saisir les notes.`;
+	for (const siteId of concernedSiteIds) {
+		const mappedId = db.siteResponsables[siteId];
+		const responsables = db.users.filter(
+			(u) =>
+				u.role === 'responsable_local' &&
+				(u.id === mappedId || u.site_id === siteId)
+		);
+		for (const responsable of responsables) {
+			if (notifiedStaff.has(responsable.id)) continue;
+			notifiedStaff.add(responsable.id);
+			pushNotification(db, responsable.id, {
 				titre,
-				message: catechisteMessage,
+				message: responsableMessage,
 				type: 'evaluation',
 				evaluation_id: ev.id
 			});
+			sendSimulatedEmail(db, responsable.email, titre, responsableMessage);
 		}
 	}
 
@@ -222,13 +235,28 @@ export function notifyEvaluationCreated(db: DemoDb, ev: Evaluation): void {
 		(e) =>
 			e.year_id === ev.year_id && e.statut === 'active' && ev.level_ids.includes(e.level_id)
 	);
+	const notifiedCatechumenes = new Set<number>();
 	for (const e of concernedEnrs) {
+		const catUser = catechumeneUser(db, e.catechumene_id);
+		if (catUser && !notifiedCatechumenes.has(catUser.id)) {
+			notifiedCatechumenes.add(catUser.id);
+			pushNotification(db, catUser.id, {
+				titre,
+				message: familleMessage,
+				type: 'evaluation',
+				evaluation_id: ev.id,
+				catechumene_id: e.catechumene_id
+			});
+			sendSimulatedEmail(db, catUser.email, titre, familleMessage);
+		}
+		const cat = db.catechumenes.find((c) => c.id === e.catechumene_id);
+		const nom = cat ? `${cat.prenoms} ${cat.nom}` : 'votre enfant';
 		notifyParentsOfType(
 			db,
 			e.catechumene_id,
 			'evaluation',
 			titre,
-			`L'évaluation « ${ev.intitule} » est planifiée le ${dateFr}.`,
+			`${nom} : ${familleMessage}`,
 			{ evaluation_id: ev.id }
 		);
 	}
