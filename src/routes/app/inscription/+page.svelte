@@ -6,6 +6,12 @@
 	import Select from '#lib/components/ui/Select.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import { formatFcfa, openBlob } from '#lib/utils/format';
+	import {
+		catechumeneBaptismDateError,
+		catechumeneBirthDateError,
+		maxCatechumeneBirthDateIso,
+		todayIso
+	} from '#lib/utils/dates';
 
 	let step = $state(1);
 	let nom = $state('');
@@ -44,6 +50,28 @@
 
 	let result = $state<InscriptionResult | null>(null);
 	let loading = $state(false);
+	let naissanceError = $state('');
+	let baptemeError = $state('');
+	const today = todayIso();
+	const maxNaissance = maxCatechumeneBirthDateIso(today);
+
+	function validateCatechumeneDates(): boolean {
+		naissanceError = '';
+		baptemeError = '';
+		const birthError = catechumeneBirthDateError(date_naissance, today);
+		if (birthError) {
+			naissanceError = birthError;
+			return false;
+		}
+		if (est_baptise === true) {
+			const baptismError = catechumeneBaptismDateError(date_bapteme, date_naissance, today);
+			if (baptismError) {
+				baptemeError = baptismError;
+				return false;
+			}
+		}
+		return true;
+	}
 
 	async function init() {
 		sites = await api.getSites();
@@ -70,6 +98,7 @@
 				ui.toast('Renseignez le nom, les prénoms et la date de naissance', 'error');
 				return;
 			}
+			if (!validateCatechumeneDates()) return;
 			if (est_baptise === null) {
 				ui.toast('Indiquez si le catéchumène est baptisé', 'error');
 				return;
@@ -102,6 +131,10 @@
 	}
 
 	async function submit() {
+		if (!validateCatechumeneDates()) {
+			step = 1;
+			return;
+		}
 		loading = true;
 		try {
 			result = await api.createInscription({
@@ -149,6 +182,7 @@
 		nom = '';
 		prenoms = '';
 		date_naissance = '';
+		date_bapteme = '';
 		dup = false;
 		force = false;
 		selectedParent = null;
@@ -159,6 +193,8 @@
 		payeCarte = true;
 		derogation = false;
 		est_baptise = null;
+		naissanceError = '';
+		baptemeError = '';
 	}
 
 	$effect(() => {
@@ -216,7 +252,14 @@
 				<div class="space-y-3">
 					<Input label="Nom" bind:value={nom} required />
 					<Input label="Prénoms" bind:value={prenoms} required />
-					<Input label="Date de naissance" type="date" bind:value={date_naissance} required />
+					<Input
+						label="Date de naissance"
+						type="date"
+						bind:value={date_naissance}
+						max={maxNaissance}
+						error={naissanceError}
+						required
+					/>
 					<Input label="Lieu de naissance" bind:value={lieu_naissance} required />
 					<Select label="Sexe" bind:value={sexe} options={[{ value: 'M', label: 'Masculin' }, { value: 'F', label: 'Féminin' }]} />
 					<fieldset class="space-y-2">
@@ -225,7 +268,14 @@
 						<label class="flex items-center gap-2 text-sm"><input type="radio" name="bapteme" checked={est_baptise === false} onchange={() => (est_baptise = false)} class="h-5 w-5" /> Non baptisé</label>
 					</fieldset>
 					{#if est_baptise === true}
-						<Input label="Date de baptême" type="date" bind:value={date_bapteme} />
+						<Input
+							label="Date de baptême"
+							type="date"
+							bind:value={date_bapteme}
+							min={date_naissance || undefined}
+							max={today}
+							error={baptemeError}
+						/>
 						<Input label="Paroisse de baptême" bind:value={paroisse_bapteme} />
 					{/if}
 					<Input label="Photo (URL facultative)" bind:value={photo} />

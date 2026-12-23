@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 import { ApiClientError } from '../client';
+import { catechumeneDatesError } from '../../utils/dates';
 import { escapeHtml } from '../../utils/format';
 import type {
 	Catechumene,
@@ -315,6 +316,12 @@ export function createPhase3Api(ctx: MockCtx) {
 			if (!input.nom?.trim() || !input.prenoms?.trim() || !input.date_naissance) {
 				throw new ApiClientError(422, 'Identité du catéchumène incomplète');
 			}
+			const datesError = catechumeneDatesError({
+				date_naissance: input.date_naissance,
+				date_bapteme: input.date_bapteme,
+				est_baptise: input.est_baptise
+			});
+			if (datesError) throw new ApiClientError(422, datesError);
 			const dup = db.catechumenes.find(
 				(c) =>
 					c.nom.toLowerCase() === input.nom.trim().toLowerCase() &&
@@ -592,6 +599,18 @@ export function createPhase3Api(ctx: MockCtx) {
 			}
 			const c = db.catechumenes.find((x) => x.id === id);
 			if (!c) throw new ApiClientError(404, 'Catéchumène introuvable');
+			const touchesDates =
+				data.date_naissance !== undefined ||
+				data.date_bapteme !== undefined ||
+				data.est_baptise !== undefined;
+			if (touchesDates) {
+				const datesError = catechumeneDatesError({
+					date_naissance: data.date_naissance ?? c.date_naissance,
+					date_bapteme: data.date_bapteme !== undefined ? data.date_bapteme : c.date_bapteme,
+					est_baptise: data.est_baptise ?? c.est_baptise
+				});
+				if (datesError) throw new ApiClientError(422, datesError);
+			}
 			const before = `${c.prenoms} ${c.nom}`;
 			if (data.nom !== undefined) c.nom = data.nom.trim();
 			if (data.prenoms !== undefined) c.prenoms = data.prenoms.trim();
