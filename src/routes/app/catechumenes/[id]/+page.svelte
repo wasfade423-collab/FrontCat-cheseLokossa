@@ -29,6 +29,12 @@
 	import Tabs from '#lib/components/ui/Tabs.svelte';
 	import DecisionBadge from '#lib/components/domain/DecisionBadge.svelte';
 	import { formatDate, formatName, formatPercent } from '#lib/utils/format';
+	import {
+		catechumeneBaptismDateError,
+		catechumeneBirthDateError,
+		maxCatechumeneBirthDateIso,
+		todayIso
+	} from '#lib/utils/dates';
 	import { fr } from '#lib/i18n/fr';
 
 	const id = $derived(Number(page.params.id));
@@ -55,6 +61,13 @@
 	let identiteOpen = $state(false);
 	let editNom = $state('');
 	let editPrenoms = $state('');
+	let editDateNaissance = $state('');
+	let editEstBaptise = $state(false);
+	let editDateBapteme = $state('');
+	let editNaissanceError = $state('');
+	let editBaptemeError = $state('');
+	const today = todayIso();
+	const maxNaissance = maxCatechumeneBirthDateIso(today);
 	let paiements = $state<Paiement[]>([]);
 	let statutPaiement = $state<StatutPaiementFamille | null>(null);
 	const isSecretaire = $derived(auth.user?.role === 'secretaire' || auth.user?.role === 'cure');
@@ -108,6 +121,11 @@
 			email = cat.email ?? '';
 			editNom = cat.nom;
 			editPrenoms = cat.prenoms;
+			editDateNaissance = cat.date_naissance;
+			editEstBaptise = cat.est_baptise;
+			editDateBapteme = cat.date_bapteme ?? '';
+			editNaissanceError = '';
+			editBaptemeError = '';
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Erreur';
 		} finally {
@@ -138,10 +156,42 @@
 		auth.user?.role === 'catechiste' || auth.user?.role === 'cure' || auth.user?.role === 'responsable_local'
 	);
 
+	function openIdentite() {
+		if (!cat) return;
+		editNom = cat.nom;
+		editPrenoms = cat.prenoms;
+		editDateNaissance = cat.date_naissance;
+		editEstBaptise = cat.est_baptise;
+		editDateBapteme = cat.date_bapteme ?? '';
+		editNaissanceError = '';
+		editBaptemeError = '';
+		identiteOpen = true;
+	}
+
 	async function saveIdentite() {
 		if (!cat) return;
+		editNaissanceError = '';
+		editBaptemeError = '';
+		const birthError = catechumeneBirthDateError(editDateNaissance, today);
+		if (birthError) {
+			editNaissanceError = birthError;
+			return;
+		}
+		if (editEstBaptise) {
+			const baptismError = catechumeneBaptismDateError(editDateBapteme, editDateNaissance, today);
+			if (baptismError) {
+				editBaptemeError = baptismError;
+				return;
+			}
+		}
 		try {
-			cat = await api.updateCatechumeneIdentite(cat.id, { nom: editNom, prenoms: editPrenoms });
+			cat = await api.updateCatechumeneIdentite(cat.id, {
+				nom: editNom,
+				prenoms: editPrenoms,
+				date_naissance: editDateNaissance,
+				est_baptise: editEstBaptise,
+				date_bapteme: editEstBaptise ? editDateBapteme || null : null
+			});
 			ui.toast('Identité corrigée', 'success');
 			identiteOpen = false;
 		} catch (e) {
@@ -180,7 +230,7 @@
 					<Button variant="secondary" onclick={() => (contactOpen = true)}>Corriger les coordonnées</Button>
 				{/if}
 				{#if isSecretaire}
-					<Button variant="secondary" onclick={() => (identiteOpen = true)}>Corriger l’identité</Button>
+					<Button variant="secondary" onclick={openIdentite}>Corriger l’identité</Button>
 				{/if}
 			</div>
 		</Card>
@@ -330,6 +380,35 @@
 	<div class="space-y-3">
 		<Input label="Nom" bind:value={editNom} />
 		<Input label="Prénoms" bind:value={editPrenoms} />
+		<Input
+			label="Date de naissance"
+			type="date"
+			bind:value={editDateNaissance}
+			max={maxNaissance}
+			error={editNaissanceError}
+			required
+		/>
+		<fieldset class="space-y-2">
+			<legend class="text-sm font-medium">Baptême</legend>
+			<label class="flex items-center gap-2 text-sm">
+				<input type="radio" name="edit-bapteme" checked={editEstBaptise} onchange={() => (editEstBaptise = true)} class="h-5 w-5" />
+				Baptisé
+			</label>
+			<label class="flex items-center gap-2 text-sm">
+				<input type="radio" name="edit-bapteme" checked={!editEstBaptise} onchange={() => (editEstBaptise = false)} class="h-5 w-5" />
+				Non baptisé
+			</label>
+		</fieldset>
+		{#if editEstBaptise}
+			<Input
+				label="Date de baptême"
+				type="date"
+				bind:value={editDateBapteme}
+				min={editDateNaissance || undefined}
+				max={today}
+				error={editBaptemeError}
+			/>
+		{/if}
 		<Button class="w-full" onclick={saveIdentite}>Enregistrer</Button>
 	</div>
 </Modal>

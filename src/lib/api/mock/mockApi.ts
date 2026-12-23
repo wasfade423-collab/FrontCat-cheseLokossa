@@ -1,6 +1,6 @@
 import { ApiClientError } from '../client';
 import { escapeHtml } from '../../utils/format';
-import { FUTURE_SESSION_MESSAGE, isFutureIso } from '../../utils/dates';
+import { FUTURE_SESSION_MESSAGE, catechumeneDatesError, isFutureIso } from '../../utils/dates';
 import type {
 	Api,
 	Attendance,
@@ -1104,6 +1104,12 @@ export const mockApi: Api = {
 		if (!cls) throw new ApiClientError(404, 'Classe introuvable');
 
 		const input = data.catechumene;
+		const datesError = catechumeneDatesError({
+			date_naissance: input.date_naissance,
+			date_bapteme: input.date_bapteme,
+			est_baptise: input.est_baptise
+		});
+		if (datesError) throw new ApiClientError(422, datesError);
 		const dup = db.catechumenes.find(
 			(c) =>
 				c.nom.toLowerCase() === input.nom.toLowerCase() &&
