@@ -65,7 +65,11 @@ export interface YearSettingsMeta {
 	poids_mouvements?: number;
 }
 
-export type StoredEnrollment = Omit<Enrollment, 'catechumene'> & { catechumene_id: number };
+export type StoredEnrollment = Omit<Enrollment, 'catechumene'> & {
+	catechumene_id: number;
+	/** Date d'inscription ou d'activation (`YYYY-MM-DD`). */
+	date_inscription?: string;
+};
 
 export interface DemoDb {
 	sites: Site[];
@@ -388,7 +392,8 @@ function buildSeed(): DemoDb {
 				statut: 'active',
 				seuil_moyenne: 10,
 				seuil_presence: 75,
-				poids_mouvements: 10
+				poids_mouvements: 10,
+				date_inscription: '2026-09-15'
 			});
 		}
 	}
@@ -406,7 +411,8 @@ function buildSeed(): DemoDb {
 			statut: 'archivee',
 			seuil_moyenne: 10,
 			seuil_presence: 75,
-			poids_mouvements: 10
+			poids_mouvements: 10,
+			date_inscription: '2025-09-16'
 		});
 	}
 
@@ -675,7 +681,24 @@ function buildSeed(): DemoDb {
 	};
 	seedPhase2(db, rand);
 	seedPhase3(db, rand);
+	ensureEnrollmentDates(db);
 	return db;
+}
+
+/** Date d'inscription connue, sinon paiement, sinon début d'année. */
+export function enrollmentInscriptionDate(db: DemoDb, e: StoredEnrollment): string {
+	if (e.date_inscription) return e.date_inscription.slice(0, 10);
+	const paid = db.paiements
+		.filter((p) => p.enrollment_id === e.id)
+		.sort((a, b) => a.date_paiement.localeCompare(b.date_paiement) || a.id - b.id)[0];
+	if (paid?.date_paiement) return paid.date_paiement.slice(0, 10);
+	return db.years.find((y) => y.id === e.year_id)?.date_debut ?? '1970-01-01';
+}
+
+export function ensureEnrollmentDates(db: DemoDb): void {
+	for (const e of db.enrollments) {
+		if (!e.date_inscription) e.date_inscription = enrollmentInscriptionDate(db, e);
+	}
 }
 
 export function getStoredEnrollments(db: DemoDb): StoredEnrollment[] {
@@ -720,6 +743,7 @@ export async function loadDb(): Promise<DemoDb> {
 				if (!stored.fichesAcces) stored.fichesAcces = {};
 				if (!stored.nextIds.paiement) stored.nextIds.paiement = 1;
 				if (!stored.nextIds.derogation) stored.nextIds.derogation = 1;
+				ensureEnrollmentDates(stored);
 				memory = stored;
 				return stored;
 			}

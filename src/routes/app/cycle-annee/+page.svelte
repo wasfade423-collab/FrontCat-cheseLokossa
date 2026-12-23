@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api, type ClosureIssue, type ClosureRecap, type Year } from '#lib/api';
+	import { api, isBlockingClosureIssue, type ClosureIssue, type ClosureRecap, type Year } from '#lib/api';
 	import { ui } from '#lib/stores/ui.svelte';
 	import YearStatusStepper from '#lib/components/domain/YearStatusStepper.svelte';
 	import ClosureCheckList from '#lib/components/domain/ClosureCheckList.svelte';
@@ -18,6 +18,15 @@
 
 	const nextPrepared = $derived(years.find((y) => y.statut === 'preparee') ?? null);
 	const showClosureCheck = $derived(year?.statut === 'ouverte' || year?.statut === 'en_deliberation');
+	const blockingIssues = $derived(issues.filter(isBlockingClosureIssue));
+	const warningIssues = $derived(issues.filter((issue) => !isBlockingClosureIssue(issue)));
+	const closureSubtitle = $derived(
+		blockingIssues.length > 0
+			? blockingIssues.length + ' anomalie(s)'
+			: warningIssues.length > 0
+				? warningIssues.length + ' avertissement(s)'
+				: '0 anomalie(s)'
+	);
 
 	async function load(preferredId?: number) {
 		years = await api.getYears();
@@ -91,7 +100,7 @@
 				>
 			{/if}
 			{#if year.statut === 'ouverte' || year.statut === 'en_deliberation'}
-				<Button disabled={issues.length > 0} onclick={() => (confirmClose = true)}>Clôturer</Button>
+				<Button disabled={blockingIssues.length > 0} onclick={() => (confirmClose = true)}>Clôturer</Button>
 			{/if}
 			{#if year.statut === 'cloturee' && nextPrepared}
 				<Button variant="secondary" onclick={() => load(nextPrepared!.id)}>Voir l'année suivante ({nextPrepared.libelle})</Button>
@@ -107,7 +116,7 @@
 		{/if}
 
 		{#if showClosureCheck}
-			<Card title="Contrôle avant clôture" subtitle={issues.length + ' anomalie(s)'}>
+			<Card title="Contrôle avant clôture" subtitle={closureSubtitle}>
 				<ClosureCheckList {issues} />
 			</Card>
 		{:else if year.statut === 'preparee'}
