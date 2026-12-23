@@ -108,7 +108,7 @@
 			{#if auth.user?.role === 'cure'}
 				<a href="/app/presences"><Button variant="accent">Saisir des présences</Button></a>
 			{/if}
-			{#if auth.user?.role === 'directeur'}
+			{#if auth.user?.role === 'directeur' || auth.user?.role === 'cure'}
 				<a href="/app/evaluations"><Button variant="accent">Évaluations</Button></a>
 			{/if}
 			{#if auth.user?.role === 'responsable_local'}

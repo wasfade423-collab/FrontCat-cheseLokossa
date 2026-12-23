@@ -38,7 +38,7 @@
 		],
 		cure: [
 			{ href: '/app/dashboard', label: 'Accueil', icon: Home },
-			{ href: '/app/presences', label: 'Présences', icon: ListChecks },
+			{ href: '/app/evaluations', label: 'Évals', icon: CalendarDays },
 			{ href: '/app/catechumenes', label: 'Inscrits', icon: Users },
 			{ href: '/app/deliberation', label: 'Délib.', icon: Scale },
 			{ href: '/app/profil', label: 'Profil', icon: UserRound }

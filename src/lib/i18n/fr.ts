@@ -71,6 +71,9 @@ export const fr = {
 		catechumens: 'Aucun catéchumène inscrit.',
 		sessions: 'Aucune séance planifiée.',
 		grades: 'Aucune note saisie.',
+		evaluations: 'Aucune évaluation pour cette année.',
+		evaluationsNotes:
+			'Aucune évaluation n’a encore été créée par le Directeur ou le Curé pour l’année en cours.',
 		results: 'Aucun résultat disponible.',
 		issues: 'Aucune anomalie. Vous pouvez clôturer.',
 		closureWarnings: 'Aucun blocage. Vous pouvez clôturer.'

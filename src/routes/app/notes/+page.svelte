@@ -10,7 +10,11 @@
 	import PendingSyncBadge from '#lib/components/domain/PendingSyncBadge.svelte';
 	import Select from '#lib/components/ui/Select.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
+	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import Skeleton from '#lib/components/ui/Skeleton.svelte';
 	import GradeRow from '#lib/components/domain/GradeRow.svelte';
+	import { activeYear } from '#lib/utils/years';
+	import { fr } from '#lib/i18n/fr';
 
 	let evaluations = $state<Evaluation[]>([]);
 	let evaluationId = $state(0);
@@ -20,19 +24,25 @@
 	let locked = $state(false);
 	let lockReason = $state('');
 	let ready = $state(false);
+	let loadingEvals = $state(true);
 	let pendingLabel = $state<string | null>(null);
+	let yearLabel = $state('');
 
 	async function load() {
+		loadingEvals = true;
 		try {
 			const years = await api.getYears();
-			const year = years.find((y) => y.statut === 'ouverte' || y.statut === 'en_deliberation' || y.statut === 'preparee') ?? years.at(-1);
+			const year = activeYear(years);
+			yearLabel = year?.libelle ?? '';
 			evaluations = await api.getEvaluations({ year_id: year?.id });
 		} catch {
 			evaluations = [];
+		} finally {
+			loadingEvals = false;
 		}
 		const qid = Number(page.url.searchParams.get('evaluation_id') || 0);
 		evaluationId =
-			qid ||
+			(qid && evaluations.some((e) => e.id === qid) ? qid : 0) ||
 			evaluations.find((e) => e.date <= new Date().toISOString().slice(0, 10))?.id ||
 			evaluations[0]?.id ||
 			0;
@@ -83,6 +93,10 @@
 	}
 
 	async function save() {
+		if (!evaluationId) {
+			ui.toast('Aucune évaluation à noter', 'warning');
+			return;
+		}
 		if (locked) {
 			ui.toast(lockReason || 'Validé — verrouillé', 'warning');
 			return;
@@ -129,32 +143,43 @@
 	<div class="flex flex-wrap items-end justify-between gap-3">
 		<div>
 			<h1 class="font-serif text-2xl text-[var(--color-primary)]">Saisie des notes</h1>
+			{#if yearLabel}
+				<p class="mt-1 text-sm text-[var(--color-muted)]">Année {yearLabel}</p>
+			{/if}
 			<PendingSyncBadge label={pendingLabel} />
 		</div>
-		<Button onclick={save} disabled={locked}>Enregistrer</Button>
+		{#if evaluations.length > 0}
+			<Button onclick={save} disabled={locked || !evaluationId}>Enregistrer</Button>
+		{/if}
 	</div>
 	{#if locked}
 		<p class="rounded-xl bg-[var(--warning-soft)] px-3 py-2 text-sm font-semibold text-[var(--color-warning)]">
 			{lockReason || 'Validé — verrouillé'}
 		</p>
 	{/if}
-	<Select
-		label="Évaluation"
-		bind:value={evaluationId}
-		options={evaluations.map((e) => ({ value: e.id, label: e.intitule }))}
-	/>
-	<p class="text-sm text-[var(--color-muted)]">{filled}/{enrollments.length} notes saisies</p>
-	{#if ready}
-		<div class="space-y-2">
-			{#each enrollments as e (e.id)}
-				<GradeRow
-					prenoms={e.catechumene.prenoms}
-					nom={e.catechumene.nom}
-					bind:note={notes[e.id]}
-					bind:absent={absents[e.id]}
-					disabled={locked}
-				/>
-			{/each}
-		</div>
+	{#if loadingEvals}
+		<Skeleton class="h-24" />
+	{:else if evaluations.length === 0}
+		<EmptyState title="Aucune évaluation" description={fr.empty.evaluationsNotes} />
+	{:else}
+		<Select
+			label="Évaluation"
+			bind:value={evaluationId}
+			options={evaluations.map((e) => ({ value: e.id, label: e.intitule }))}
+		/>
+		<p class="text-sm text-[var(--color-muted)]">{filled}/{enrollments.length} notes saisies</p>
+		{#if ready}
+			<div class="space-y-2">
+				{#each enrollments as e (e.id)}
+					<GradeRow
+						prenoms={e.catechumene.prenoms}
+						nom={e.catechumene.nom}
+						bind:note={notes[e.id]}
+						bind:absent={absents[e.id]}
+						disabled={locked}
+					/>
+				{/each}
+			</div>
+		{/if}
 	{/if}
 </div>

@@ -1,5 +1,6 @@
 import type {
 	AppNotification,
+	Evaluation,
 	Evenement,
 	NotificationPreferences,
 	NotifType,
@@ -182,6 +183,54 @@ export function notifyAbsence(
 				catechumene_id: e.catechumene_id
 			});
 		}
+	}
+}
+
+export function notifyEvaluationCreated(db: DemoDb, ev: Evaluation): void {
+	const dateFr = formatFrDate(ev.date);
+	const titre = 'Nouvelle évaluation';
+	const catechisteMessage = `L'évaluation « ${ev.intitule} » a été créée pour le ${dateFr}. Connectez-vous pour saisir les notes de vos élèves.`;
+	const yearClasses = db.classes.filter(
+		(c) => c.year_id === ev.year_id && ev.level_ids.includes(c.level_id)
+	);
+	const notified = new Set<number>();
+	for (const cls of yearClasses) {
+		if (cls.catechiste_id && !notified.has(cls.catechiste_id)) {
+			notified.add(cls.catechiste_id);
+			pushNotification(db, cls.catechiste_id, {
+				titre,
+				message: catechisteMessage,
+				type: 'evaluation',
+				evaluation_id: ev.id
+			});
+			const catechiste = db.users.find((u) => u.id === cls.catechiste_id);
+			sendSimulatedEmail(db, catechiste?.email, titre, catechisteMessage);
+		}
+		const responsableId = db.siteResponsables[cls.site_id];
+		if (responsableId && !notified.has(responsableId)) {
+			notified.add(responsableId);
+			pushNotification(db, responsableId, {
+				titre,
+				message: catechisteMessage,
+				type: 'evaluation',
+				evaluation_id: ev.id
+			});
+		}
+	}
+
+	const concernedEnrs = getStoredEnrollments(db).filter(
+		(e) =>
+			e.year_id === ev.year_id && e.statut === 'active' && ev.level_ids.includes(e.level_id)
+	);
+	for (const e of concernedEnrs) {
+		notifyParentsOfType(
+			db,
+			e.catechumene_id,
+			'evaluation',
+			titre,
+			`L'évaluation « ${ev.intitule} » est planifiée le ${dateFr}.`,
+			{ evaluation_id: ev.id }
+		);
 	}
 }
 
