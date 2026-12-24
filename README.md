@@ -20,9 +20,12 @@ npm run preview
 
 Les tests unitaires Vitest restent dans `src/**/*.test.ts` (`npm test`). Les tests E2E Playwright vivent dans `e2e/` et démarrent l’application avec `VITE_USE_MOCK=true`.
 
+En local, `npm run test:e2e` ouvre le navigateur, ralentit chaque action (500 ms) et enregistre une vidéo de chaque test. En CI (`CI` défini), les tests restent headless.
+
 ```bash
 npx playwright install chromium
 npm run test:e2e
+npm run test:e2e:headless
 npm run test:e2e:ui
 npm run test:e2e:headed
 npm run test:e2e:report
