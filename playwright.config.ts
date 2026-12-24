@@ -9,14 +9,17 @@ export default defineConfig({
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 2 : 0,
 	workers: process.env.CI ? 2 : undefined,
-	timeout: 90_000,
+	// slowMo adds 500 ms after every action; multi-step journeys need more than the 30s default.
+	timeout: 180_000,
 	expect: { timeout: 15_000 },
 	reporter: [['list'], ['html', { open: 'never' }]],
 	use: {
 		baseURL: BASE_URL,
 		trace: 'on-first-retry',
 		screenshot: 'only-on-failure',
-		video: 'retain-on-failure',
+		video: 'on',
+		headless: Boolean(process.env.CI) || process.env.HEADLESS === '1',
+		launchOptions: { slowMo: 500 },
 		locale: 'fr-FR',
 		timezoneId: 'Africa/Porto-Novo'
 	},
