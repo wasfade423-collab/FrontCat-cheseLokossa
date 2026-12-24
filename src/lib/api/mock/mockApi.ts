@@ -68,7 +68,7 @@ import {
 	poidsForEnrollment,
 	retraiteStatus
 } from './presence';
-import { notifyAbsence, notifyParentsOfType, prefsFor } from './notify';
+import { notifyAbsence, notifyEvaluationCreated, notifyParentsOfType, prefsFor } from './notify';
 import { createPhase2Api, mouvementsGeres } from './phase2';
 import {
 	createPhase3Api,
@@ -1467,11 +1467,20 @@ export const mockApi: Api = {
 	async getEvaluations(params = {}) {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
+		let yearId = params.year_id;
+		let levelId = params.level_id;
+		if (user.role === 'catechiste' && user.class_id) {
+			const cls = db.classes.find((c) => c.id === user.class_id);
+			if (cls) {
+				yearId = cls.year_id;
+				levelId = cls.level_id;
+			}
+		}
 		return db.evaluations
 			.filter((ev) => {
-				if (params.year_id !== undefined && ev.year_id !== params.year_id) return false;
-				if (params.level_id !== undefined && !ev.level_ids.includes(params.level_id)) return false;
+				if (yearId !== undefined && ev.year_id !== yearId) return false;
+				if (levelId !== undefined && !ev.level_ids.includes(levelId)) return false;
 				return true;
 			})
 			.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
@@ -1498,11 +1507,31 @@ export const mockApi: Api = {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
-		if (user.role !== 'directeur') throw new ApiClientError(403, 'Accès refusé');
+		if (user.role !== 'directeur' && user.role !== 'cure') {
+			throw new ApiClientError(403, 'Seuls le Directeur et le Curé peuvent créer une évaluation');
+		}
+		const year = db.years.find((y) => y.id === data.year_id);
+		if (!year) throw new ApiClientError(404, 'Année introuvable');
+		if (year.statut === 'cloturee') {
+			throw new ApiClientError(422, 'Impossible de créer une évaluation sur une année clôturée');
+		}
+		if (!data.intitule?.trim()) {
+			throw new ApiClientError(422, 'Intitulé obligatoire', {
+				intitule: ['L’intitulé est obligatoire']
+			});
+		}
+		if (!data.date) {
+			throw new ApiClientError(422, 'Date obligatoire', { date: ['La date est obligatoire'] });
+		}
+		if (!data.level_ids?.length) {
+			throw new ApiClientError(422, 'Niveau obligatoire', {
+				level_ids: ['Sélectionnez au moins un niveau']
+			});
+		}
 		const ev: Evaluation = {
 			id: db.nextIds.evaluation++,
 			year_id: data.year_id,
-			intitule: data.intitule,
+			intitule: data.intitule.trim(),
 			date: data.date,
 			level_ids: [...data.level_ids],
 			coefficient: data.coefficient,
@@ -1527,36 +1556,7 @@ export const mockApi: Api = {
 			}
 		}
 
-		for (const u of db.users.filter(
-			(x) => x.role === 'catechiste' || x.role === 'responsable_local'
-		)) {
-			const list = db.notifications[u.id] ?? (db.notifications[u.id] = []);
-			list.unshift({
-				id: db.nextIds.notification++,
-				titre: 'Nouvelle évaluation',
-				message: `L'évaluation « ${ev.intitule} » est planifiée le ${ev.date}.`,
-				type: 'evaluation',
-				date: new Date().toISOString().slice(0, 10),
-				lu: false,
-				evaluation_id: ev.id
-			});
-		}
-		const concernedEnrs = getStoredEnrollments(db).filter(
-			(e) =>
-				e.year_id === data.year_id &&
-				e.statut === 'active' &&
-				data.level_ids.includes(e.level_id)
-		);
-		for (const e of concernedEnrs) {
-			notifyParentsOfType(
-				db,
-				e.catechumene_id,
-				'evaluation',
-				'Nouvelle évaluation',
-				`L'évaluation « ${ev.intitule} » est planifiée le ${ev.date}.`,
-				{ evaluation_id: ev.id }
-			);
-		}
+		notifyEvaluationCreated(db, ev);
 
 		audit(db, user, 'evaluation.create', ev.intitule);
 		await saveDb();
@@ -1567,7 +1567,9 @@ export const mockApi: Api = {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
-		if (user.role !== 'directeur') throw new ApiClientError(403, 'Accès refusé');
+		if (user.role !== 'directeur' && user.role !== 'cure') {
+			throw new ApiClientError(403, 'Accès refusé');
+		}
 		const ev = db.evaluations.find((e) => e.id === id);
 		if (!ev) throw new ApiClientError(404, 'Évaluation introuvable');
 		if (data.intitule !== undefined) ev.intitule = data.intitule;
@@ -1584,7 +1586,9 @@ export const mockApi: Api = {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
-		if (user.role !== 'directeur') throw new ApiClientError(403, 'Accès refusé');
+		if (user.role !== 'directeur' && user.role !== 'cure') {
+			throw new ApiClientError(403, 'Accès refusé');
+		}
 		const idx = db.evaluations.findIndex((e) => e.id === id);
 		if (idx < 0) throw new ApiClientError(404, 'Évaluation introuvable');
 		db.evaluations.splice(idx, 1);
@@ -1613,8 +1617,22 @@ export const mockApi: Api = {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
+		if (user.role !== 'catechiste' && user.role !== 'cure') {
+			throw new ApiClientError(403, 'Accès refusé');
+		}
+		if (user.role === 'catechiste' && user.class_id !== classId) {
+			throw new ApiClientError(403, 'Accès refusé');
+		}
 		const ev = db.evaluations.find((e) => e.id === evaluationId);
 		if (!ev) throw new ApiClientError(404, 'Évaluation introuvable');
+		const cls = db.classes.find((c) => c.id === classId);
+		if (!cls) throw new ApiClientError(404, 'Classe introuvable');
+		if (cls.year_id !== ev.year_id) {
+			throw new ApiClientError(422, 'Cette évaluation n’appartient pas à l’année de la classe');
+		}
+		if (!ev.level_ids.includes(cls.level_id)) {
+			throw new ApiClientError(422, 'Cette évaluation ne concerne pas le niveau de la classe');
+		}
 		assertClassUnlocked(db, classId);
 
 		for (const item of items) {
@@ -2064,15 +2082,23 @@ export const mockApi: Api = {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
+		const currentYearId =
+			db.years.find((y) => y.statut === 'ouverte' || y.statut === 'en_deliberation')?.id ??
+			db.years.find((y) => y.statut === 'preparee')?.id ??
+			db.years.at(-1)?.id;
 		const classe =
 			db.classes.find((c) => c.id === user.class_id) ??
-			db.classes.find((c) => c.catechiste_id === user.id && c.year_id === 2) ??
+			db.classes.find((c) => c.catechiste_id === user.id && c.year_id === currentYearId) ??
 			null;
 
 		const today = new Date().toISOString().slice(0, 10);
 		const prochaine_evaluation =
 			db.evaluations
-				.filter((ev) => ev.date >= today)
+				.filter(
+					(ev) =>
+						ev.date >= today &&
+						(!classe || (ev.year_id === classe.year_id && ev.level_ids.includes(classe.level_id)))
+				)
 				.sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
 
 		const seances_a_saisir = classe
