@@ -16,6 +16,18 @@ npm run build
 npm run preview
 ```
 
+## Tests
+
+Les tests unitaires Vitest restent dans `src/**/*.test.ts` (`npm test`). Les tests E2E Playwright vivent dans `e2e/` et démarrent l’application avec `VITE_USE_MOCK=true`.
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+npm run test:e2e:ui
+npm run test:e2e:headed
+npm run test:e2e:report
+```
+
 Node.js ≥ 20 recommandé.
 
 ## Variables d'environnement
