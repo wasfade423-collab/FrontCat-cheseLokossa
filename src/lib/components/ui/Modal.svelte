@@ -33,6 +33,7 @@
 		<button class="absolute inset-0 cursor-default" aria-label="Fermer" onclick={close}></button>
 		<div
 			class="modal-panel relative z-10 max-h-[90vh] w-full max-w-lg overflow-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-xl"
+			data-testid="modal"
 		>
 			<div class="mb-4 flex items-start justify-between gap-3">
 				<h2 class="text-xl text-[var(--color-primary)]">{title}</h2>

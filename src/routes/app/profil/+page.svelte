@@ -94,7 +94,7 @@
 		<div class="space-y-3">
 			<Input label="Actuel" type="password" bind:value={current} error={currentError} />
 			<Input label="Nouveau" type="password" bind:value={next} error={nextError} hint="Minimum 8 caractères" />
-			<Button onclick={changePwd}>Changer</Button>
+			<Button onclick={changePwd} data-testid="btn-change-password">Changer</Button>
 		</div>
 	</Card>
 	{#if auth.user?.role === 'parent' && prefs}
@@ -155,6 +155,7 @@
 				<p class="self-center text-sm text-[var(--color-muted)]">Application installée</p>
 			{/if}
 			<Button variant="secondary" onclick={() => syncStore.sync()} disabled={!syncStore.pending}
+				data-testid="btn-synchroniser"
 				>Synchroniser ({syncStore.pending})</Button
 			>
 		</div>

@@ -71,6 +71,8 @@
 	let paiements = $state<Paiement[]>([]);
 	let statutPaiement = $state<StatutPaiementFamille | null>(null);
 	const isSecretaire = $derived(auth.user?.role === 'secretaire' || auth.user?.role === 'cure');
+	const currentYear = $derived(years.find((y) => y.id === enrollment?.year_id) ?? years.find((y) => y.statut !== 'cloturee') ?? years.at(-1) ?? null);
+	const bulletinLocked = $derived(currentYear?.statut !== 'cloturee');
 
 	async function load() {
 		loading = true;
@@ -228,6 +230,19 @@
 				</div>
 				{#if canEditContact}
 					<Button variant="secondary" onclick={() => (contactOpen = true)}>Corriger les coordonnées</Button>
+				{/if}
+				{#if auth.user?.role === 'cure' || auth.user?.role === 'directeur' || auth.user?.role === 'admin'}
+					<Button
+						variant="secondary"
+						disabled={bulletinLocked || !enrollment}
+						data-testid="btn-bulletin"
+						onclick={async () => {
+							if (!enrollment || bulletinLocked) return;
+							openBlob(await api.downloadBulletin(enrollment.id));
+						}}
+					>
+						Télécharger le bulletin
+					</Button>
 				{/if}
 				{#if isSecretaire}
 					<Button variant="secondary" onclick={openIdentite}>Corriger l’identité</Button>

@@ -102,6 +102,19 @@
 		});
 	}
 
+	async function openRecaler(row: ResultRow) {
+		if (locks[row.class_id]) {
+			ui.toast('Validé — verrouillé', 'warning');
+			return;
+		}
+		selected = row;
+		mode = 'cure';
+		decision = row.decision_finale === 'admis' ? 'refuse' : 'admis';
+		motif = '';
+		batchKind = null;
+		modal = true;
+	}
+
 	async function openAction(row: ResultRow, m: 'comite' | 'cure', d: 'admis' | 'refuse') {
 		if (locks[row.class_id]) {
 			ui.toast('Validé — verrouillé', 'warning');
@@ -254,7 +267,7 @@
 
 	<div class="space-y-2">
 		{#each filtered as r (r.enrollment_id)}
-			<div class="card-surface p-4">
+			<div class="card-surface p-4" data-testid="deliberation-row">
 				<div class="flex flex-wrap items-start justify-between gap-3">
 					<div class="flex items-start gap-3">
 						{#if canDecide}
@@ -277,15 +290,28 @@
 							{#if r.motif_auto}<p class="text-xs font-semibold text-[var(--color-danger)]">{r.motif_auto}</p>{/if}
 						</button>
 					</div>
-					<div class="flex flex-wrap gap-2">
+					<div class="flex flex-wrap items-center gap-2">
 						<span class="rounded-full bg-[var(--color-primary-50)] px-2 py-1 text-xs font-semibold">
 							Retraite {r.retraite_ok == null ? '—' : r.retraite_ok ? '✓' : '✗'}
 						</span>
-						<DecisionBadge decision={r.decision_auto} />
-						<DecisionBadge decision={r.decision_comite} />
-						<DecisionBadge decision={r.decision_cure} />
+						<span class="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-muted)]">
+							Automatique
+							<DecisionBadge decision={r.decision_auto} testid="decision-auto" />
+						</span>
+						<span class="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-muted)]">
+							Comité
+							<DecisionBadge decision={r.decision_comite} testid="decision-comite" />
+						</span>
+						<span class="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-muted)]">
+							Curé
+							<DecisionBadge
+								decision={r.decision_cure}
+								modifiedByCure={!!r.decision_cure}
+								testid="decision-cure"
+							/>
+						</span>
 						<strong class="text-sm">Finale :</strong>
-						<DecisionBadge decision={r.decision_finale} />
+						<DecisionBadge decision={r.decision_finale} testid="decision-finale" />
 					</div>
 				</div>
 				{#if locks[r.class_id]}
@@ -293,12 +319,13 @@
 				{/if}
 				<div class="mt-3 flex flex-wrap gap-2">
 					{#if auth.user?.role === 'directeur'}
-						<Button variant="success" onclick={() => openAction(r, 'comite', 'admis')}>Admis</Button>
-						<Button variant="danger" onclick={() => openAction(r, 'comite', 'refuse')}>Refusé</Button>
+						<Button variant="success" data-testid="btn-admettre" onclick={() => openAction(r, 'comite', 'admis')}>Admis</Button>
+						<Button variant="danger" data-testid="btn-refuser" onclick={() => openAction(r, 'comite', 'refuse')}>Refusé</Button>
 					{/if}
 					{#if auth.user?.role === 'cure'}
-						<Button variant="success" onclick={() => openAction(r, 'cure', 'admis')}>Admis</Button>
-						<Button variant="danger" onclick={() => openAction(r, 'cure', 'refuse')}>Refusé</Button>
+						<Button variant="success" data-testid="btn-admettre" onclick={() => openAction(r, 'cure', 'admis')}>Admis</Button>
+						<Button variant="danger" data-testid="btn-refuser" onclick={() => openAction(r, 'cure', 'refuse')}>Refusé</Button>
+						<Button variant="secondary" data-testid="btn-recaler" onclick={() => openRecaler(r)}>Recaler</Button>
 					{/if}
 				</div>
 			</div>
@@ -332,6 +359,6 @@
 		{#if motifNeeded}
 			<Input label="Motif" bind:value={motif} required />
 		{/if}
-		<Button class="w-full" onclick={apply}>Enregistrer</Button>
+		<Button class="w-full" onclick={apply} data-testid="btn-enregistrer">Enregistrer</Button>
 	</div>
 </Modal>

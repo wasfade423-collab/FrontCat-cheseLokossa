@@ -6,7 +6,8 @@
 		options = [],
 		error = '',
 		required = false,
-		id = crypto.randomUUID()
+		id = crypto.randomUUID(),
+		testid = ''
 	}: {
 		label: string;
 		value?: string | number;
@@ -14,6 +15,7 @@
 		error?: string;
 		required?: boolean;
 		id?: string;
+		testid?: string;
 	} = $props();
 
 	const ungrouped = $derived(options.filter((o) => !o.group));
@@ -30,6 +32,7 @@
 <label class="block space-y-1.5" for={id}>
 	<span class="text-sm font-medium">{label}{#if required}<span class="text-[var(--color-danger)]"> *</span>{/if}</span>
 	<select {id} {required} bind:value
+		data-testid={testid || undefined}
 		class="field">
 		{#each ungrouped as o}
 			<option value={o.value}>{o.label}</option>

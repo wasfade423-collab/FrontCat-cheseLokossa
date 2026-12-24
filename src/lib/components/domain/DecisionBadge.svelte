@@ -2,8 +2,13 @@
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import { fr } from '#lib/i18n/fr';
 	import { Sparkles } from '@lucide/svelte';
-	let { decision, modifiedByCure = false }: { decision?: 'admis'|'refuse'|null; modifiedByCure?: boolean } = $props();
+	let {
+		decision,
+		modifiedByCure = false,
+		testid = 'decision-badge'
+	}: { decision?: 'admis' | 'refuse' | null; modifiedByCure?: boolean; testid?: string } = $props();
 </script>
+<span data-testid={testid}>
 {#if !decision}
 	<Badge tone="neutral">{fr.decisions.attente}</Badge>
 {:else if modifiedByCure}
@@ -11,3 +16,4 @@
 {:else}
 	<Badge tone={decision === 'admis' ? 'success' : 'danger'}>{decision === 'admis' ? fr.decisions.admis : fr.decisions.refuse}</Badge>
 {/if}
+</span>

@@ -81,6 +81,7 @@
 	use:portal
 	class="fixed bottom-0 left-0 right-0 z-40 border-t border-[var(--color-border)] bg-[var(--surface-glass)] px-2 py-1 shadow-[0_-8px_24px_-12px_rgba(17,34,58,0.25)] backdrop-blur-md lg:hidden"
 	style="padding-bottom: env(safe-area-inset-bottom)"
+	data-testid="bottom-nav"
 >
 	<ul class="grid gap-1" style="grid-template-columns: repeat({items.length}, minmax(0, 1fr))">
 		{#each items as item}
