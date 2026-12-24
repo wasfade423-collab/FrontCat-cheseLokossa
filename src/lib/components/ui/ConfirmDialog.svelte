@@ -7,6 +7,6 @@
 	<p class="mb-5 text-sm text-[var(--color-muted)]">{message}</p>
 	<div class="flex justify-end gap-2">
 		<Button variant="ghost" onclick={() => (open = false)}>Annuler</Button>
-		<Button variant={danger ? 'danger' : 'primary'} onclick={() => { onconfirm?.(); open = false; }}>{confirmLabel}</Button>
+		<Button variant={danger ? 'danger' : 'primary'} data-testid="confirm-dialog-confirm" onclick={() => { onconfirm?.(); open = false; }}>{confirmLabel}</Button>
 	</div>
 </Modal>

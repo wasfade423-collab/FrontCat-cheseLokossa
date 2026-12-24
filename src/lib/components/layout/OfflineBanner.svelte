@@ -4,7 +4,10 @@
 	import Button from '#lib/components/ui/Button.svelte';
 </script>
 {#if !syncStore.online || syncStore.pending > 0}
-	<div class="border-b px-4 py-2 text-sm {!syncStore.online ? 'border-[var(--warning)]/30 bg-[var(--warning-soft)] text-[var(--text)]' : 'border-[var(--color-border)] bg-[var(--color-primary-50)] text-[var(--color-primary)]'}">
+	<div
+		class="border-b px-4 py-2 text-sm {!syncStore.online ? 'border-[var(--warning)]/30 bg-[var(--warning-soft)] text-[var(--text)]' : 'border-[var(--color-border)] bg-[var(--color-primary-50)] text-[var(--color-primary)]'}"
+		data-testid="offline-banner"
+	>
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<p class="min-w-0 leading-snug">
 				{#if !syncStore.online && syncStore.retryable > 0}Hors ligne — {syncStore.retryable} saisie(s) — En attente de synchronisation.

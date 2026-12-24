@@ -79,7 +79,7 @@
 				<p class="font-semibold">{enrollment.catechumene.prenoms} {enrollment.catechumene.nom}</p>
 				<p class="text-sm text-[var(--color-muted)]">Bulletin {year?.libelle ?? ''} · {levelLabel}</p>
 				<p class="mt-2 text-sm text-[var(--color-warning)]">Disponible dès que le Curé clôture l'année</p>
-				<Button class="mt-3" disabled>Télécharger le bulletin</Button>
+				<Button class="mt-3" disabled data-testid="btn-bulletin">Télécharger le bulletin</Button>
 			</div>
 		{:else}
 			<BulletinCard

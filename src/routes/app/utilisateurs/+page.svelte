@@ -142,7 +142,7 @@
 			<Input label="Prénoms" bind:value={prenoms} error={errors.prenoms} required />
 			<Input label="Identifiant" bind:value={identifiant} error={errors.identifiant} required />
 			<Input label="E-mail" type="email" bind:value={email} error={errors.email} />
-			<Select label="Rôle" bind:value={role} options={roleOptions} />
+			<Select label="Rôle" bind:value={role} options={roleOptions} testid="user-role" />
 			{#if needsSite}
 				<Select
 					label="Site"
@@ -162,11 +162,11 @@
 				/>
 			{/if}
 		</div>
-		<Button class="mt-4" onclick={create}>Créer</Button>
+		<Button class="mt-4" onclick={create} data-testid="btn-creer-utilisateur">Créer</Button>
 	</Card>
 	<div class="space-y-2">
 		{#each users.filter((u) => (!u.identifiant.startsWith('kt') || u.identifiant === 'kt001') && (auth.user?.role === 'admin' || u.role !== 'admin')) as u}
-			<div class="card-surface flex flex-wrap items-center justify-between gap-3 p-4">
+			<div class="card-surface flex flex-wrap items-center justify-between gap-3 p-4" data-testid="user-row" data-identifiant={u.identifiant}>
 				<div>
 					<p class="font-medium">{u.prenoms} {u.nom}</p>
 					<p class="text-sm text-[var(--color-muted)]">{u.identifiant} · {fr.roles[u.role]}</p>
@@ -196,10 +196,10 @@
 </div>
 
 <Modal bind:open={createdOpen} title="Compte créé">
-	<div class="space-y-3" id="created-creds">
+	<div class="space-y-3" id="created-creds" data-testid="temp-password-modal">
 		<p class="text-sm font-semibold text-[var(--color-warning)]">Affiché une seule fois</p>
 		<p>Identifiant : <strong>{createdId}</strong></p>
-		<p>Mot de passe temporaire : <strong>{createdPwd}</strong></p>
+		<p>Mot de passe temporaire : <strong data-testid="temp-password">{createdPwd}</strong></p>
 		<div class="flex flex-wrap gap-2">
 			<Button variant="secondary" onclick={copyCreds}>Copier</Button>
 			<Button variant="secondary" onclick={printCreds}>Imprimer</Button>

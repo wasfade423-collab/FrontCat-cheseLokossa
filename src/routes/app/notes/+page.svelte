@@ -149,7 +149,7 @@
 			<PendingSyncBadge label={pendingLabel} />
 		</div>
 		{#if evaluations.length > 0}
-			<Button onclick={save} disabled={locked || !evaluationId}>Enregistrer</Button>
+			<Button onclick={save} disabled={locked || !evaluationId} data-testid="btn-enregistrer">Enregistrer</Button>
 		{/if}
 	</div>
 	{#if locked}

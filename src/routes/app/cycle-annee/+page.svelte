@@ -100,7 +100,7 @@
 				>
 			{/if}
 			{#if year.statut === 'ouverte' || year.statut === 'en_deliberation'}
-				<Button disabled={blockingIssues.length > 0} onclick={() => (confirmClose = true)}>Clôturer</Button>
+				<Button disabled={blockingIssues.length > 0} data-testid="btn-cloturer" onclick={() => (confirmClose = true)}>Clôturer</Button>
 			{/if}
 			{#if year.statut === 'cloturee' && nextPrepared}
 				<Button variant="secondary" onclick={() => load(nextPrepared!.id)}>Voir l'année suivante ({nextPrepared.libelle})</Button>

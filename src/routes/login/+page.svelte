@@ -98,10 +98,10 @@
 			<p class="mt-1 text-sm text-[var(--text-muted)]">{fr.login.subtitle}</p>
 
 			<form class="mt-5 space-y-4" onsubmit={submit}>
-				<Input label={fr.login.identifiant} bind:value={identifiant} required />
-				<Input label={fr.login.password} type="password" bind:value={password} required />
-				{#if error}<p class="text-sm text-[var(--danger)]">{error}</p>{/if}
-				<Button type="submit" class="w-full" disabled={loading}
+				<Input label={fr.login.identifiant} bind:value={identifiant} required testid="login-identifiant" />
+				<Input label={fr.login.password} type="password" bind:value={password} required testid="login-password" />
+				{#if error}<p class="text-sm text-[var(--danger)]" data-testid="login-error">{error}</p>{/if}
+				<Button type="submit" class="w-full" disabled={loading} data-testid="login-submit"
 					>{loading ? 'Connexion…' : fr.login.submit}</Button
 				>
 				<p class="text-xs text-[var(--text-muted)]">{fr.login.forgot}</p>

@@ -12,6 +12,7 @@
 		max,
 		step,
 		hint = '',
+		testid = '',
 		oninput,
 		onchange
 	}: {
@@ -27,6 +28,7 @@
 		max?: string | number;
 		step?: string | number;
 		hint?: string;
+		testid?: string;
 		oninput?: (e: Event) => void;
 		onchange?: (e: Event) => void;
 	} = $props();
@@ -45,6 +47,7 @@
 		{min}
 		{max}
 		{step}
+		data-testid={testid || undefined}
 		bind:value
 		{oninput}
 		{onchange}

@@ -67,7 +67,7 @@
 				<li class="rounded-xl bg-[var(--color-accent-50)] p-3 text-sm">{n.message}</li>
 			{/each}
 		</ul>
-		<Button class="w-full" onclick={async () => { await notifications.markAllEvalRead(); evalModal = false; }}>J'ai pris connaissance</Button>
+		<Button class="w-full" data-testid="btn-acknowledge" onclick={async () => { await notifications.markAllEvalRead(); evalModal = false; }}>J'ai pris connaissance</Button>
 	</Modal>
 	{:else if eventModal}
 	<Modal bind:open={eventModal} title="Nouvel événement">

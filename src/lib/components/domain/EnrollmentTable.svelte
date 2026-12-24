@@ -41,6 +41,7 @@
 			<button
 				type="button"
 				class="card-surface flex w-full items-center gap-3 p-3 text-left"
+				data-testid="class-row"
 				onclick={() => open(e)}
 			>
 				<Avatar
@@ -78,6 +79,7 @@
 				{#each list as e (e.id)}
 					<tr
 						class="cursor-pointer border-b border-[var(--color-border)] last:border-0 hover:bg-[var(--color-primary-50)]/60"
+						data-testid="class-row"
 						onclick={() => open(e)}
 					>
 						<td class="px-4 py-3">

@@ -164,6 +164,7 @@
 	{open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
 	{mini ? 'w-72 lg:w-20' : 'w-72'}"
 	aria-label="Navigation principale"
+	data-testid="sidebar-nav"
 >
 	<div class="flex items-center gap-3 px-5 pt-6 pb-5 {mini ? 'lg:justify-center lg:px-0' : ''}">
 		<div

@@ -52,7 +52,7 @@
 			</div>
 		</div>
 		{#if ondownload}
-			<Button variant="secondary" ariaLabel={fr.common.save} onclick={ondownload}>
+			<Button variant="secondary" ariaLabel="Télécharger le bulletin" data-testid="btn-bulletin" onclick={ondownload}>
 				<Download size={16} />
 				<span class="hidden sm:inline">Télécharger</span>
 			</Button>

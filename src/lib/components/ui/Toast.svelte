@@ -27,6 +27,7 @@
 		<div
 			class="pointer-events-auto flex w-full items-start gap-3 rounded-xl border-l-4 bg-[var(--color-surface)] px-3 py-3 shadow-lg {tone[t.type]}"
 			role="status"
+			data-testid="toast"
 		>
 			<Icon class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
 			<p class="flex-1 text-sm text-[var(--color-text)]">{t.message}</p>

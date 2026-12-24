@@ -158,8 +158,8 @@
 		</div>
 		{#if !readOnly}
 			<div class="flex gap-2">
-				<Button variant="secondary" onclick={allPresent}>Tous présents</Button>
-				<Button onclick={save}>Enregistrer</Button>
+				<Button variant="secondary" data-testid="btn-tous-presents" onclick={allPresent}>Tous présents</Button>
+				<Button onclick={save} data-testid="btn-enregistrer">Enregistrer</Button>
 			</div>
 		{/if}
 	</div>

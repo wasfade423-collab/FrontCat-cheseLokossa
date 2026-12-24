@@ -78,17 +78,21 @@
 	<Card title="Par classe">
 		<div class="space-y-2">
 			{#each classes as c}
-				<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-border)] p-3">
+				<div
+					class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-border)] p-3"
+					data-testid="validation-row"
+					data-class-name={c.nom}
+				>
 					<span>{c.nom}</span>
 					{#if isValidated('classe', c.id)}
 						<div class="flex items-center gap-2">
-							<span class="text-sm font-semibold text-[var(--color-success)]">Validé — verrouillé</span>
+							<span class="text-sm font-semibold text-[var(--color-success)]" data-testid="validation-status">Validé — verrouillé</span>
 							{#if !closed}
 								<Button variant="secondary" onclick={() => askCancel('classe', c.id, c.nom)}>Annuler la validation</Button>
 							{/if}
 						</div>
 					{:else}
-						<Button variant="secondary" onclick={() => ask('classe', c.id, c.nom)}>Valider</Button>
+						<Button variant="secondary" data-testid="btn-valider" onclick={() => ask('classe', c.id, c.nom)}>Valider</Button>
 					{/if}
 				</div>
 			{/each}
