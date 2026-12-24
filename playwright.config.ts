@@ -18,7 +18,7 @@ export default defineConfig({
 		trace: 'on-first-retry',
 		screenshot: 'only-on-failure',
 		video: 'on',
-		headless: Boolean(process.env.CI),
+		headless: Boolean(process.env.CI) || process.env.HEADLESS === '1',
 		launchOptions: { slowMo: 500 },
 		locale: 'fr-FR',
 		timezoneId: 'Africa/Porto-Novo'
