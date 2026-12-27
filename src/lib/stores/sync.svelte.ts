@@ -10,7 +10,8 @@ import {
 } from '#lib/offline/queue';
 import { auth } from './auth.svelte';
 import { isOnline, pingApi, shouldDeferSync, subscribeNetwork } from '#lib/offline/network';
-import { USE_MOCK } from '#lib/api';
+import { ApiClientError, USE_MOCK } from '#lib/api';
+import { RATE_LIMIT_MESSAGE } from '#lib/api/rateLimit';
 import type { SyncItem } from '#lib/api/types';
 import { ui } from './ui.svelte';
 
@@ -155,10 +156,14 @@ class SyncStore {
 			} else if (res.failed > 0) {
 				ui.toast(`${res.failed} saisie(s) en erreur`, 'error');
 			}
-		} catch {
+		} catch (err) {
 			this.lastConfirmed = false;
 			await this.refresh();
-			ui.toast('En attente de synchronisation', 'warning');
+			if (err instanceof ApiClientError && err.status === 429) {
+				ui.toast(err.message || RATE_LIMIT_MESSAGE, 'warning');
+			} else {
+				ui.toast('En attente de synchronisation', 'warning');
+			}
 			this.scheduleRetry();
 		} finally {
 			this.syncing = false;

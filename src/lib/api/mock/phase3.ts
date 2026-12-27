@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 import { ApiClientError } from '../client';
+import { assertRateLimit, RATE_LIMIT_CODE_MESSAGE } from '../rateLimit';
 import { catechumeneDatesError, todayIso } from '../../utils/dates';
 import { escapeHtml } from '../../utils/format';
 import type {
@@ -808,6 +809,7 @@ export function createPhase3Api(ctx: MockCtx) {
 			if (user.role !== 'catechiste' && user.role !== 'secretaire' && user.role !== 'cure') {
 				throw new ApiClientError(403, 'Accès refusé');
 			}
+			assertRateLimit(`verify-code:${user.id}`, RATE_LIMIT_CODE_MESSAGE);
 			const needle = code.trim().toUpperCase();
 			const paiement = db.paiements.find((p) => p.code_inscription.toUpperCase() === needle);
 			if (!paiement || paiement.statut !== 'valide') {

@@ -1,3 +1,4 @@
+import { RATE_LIMIT_MESSAGE } from './rateLimit';
 import type { ApiError } from './types';
 
 export class ApiClientError extends Error {
@@ -81,11 +82,17 @@ function buildUrl(
 async function parseError(res: Response): Promise<ApiClientError> {
 	let message = res.statusText || `Erreur HTTP ${res.status}`;
 	let errors: Record<string, string[]> | undefined;
+	let fromBody = false;
 
 	try {
 		const body = (await res.json()) as ApiError & { error?: string };
-		if (body.message) message = body.message;
-		else if (body.error) message = body.error;
+		if (body.message) {
+			message = body.message;
+			fromBody = true;
+		} else if (body.error) {
+			message = body.error;
+			fromBody = true;
+		}
 		if (body.errors) errors = body.errors;
 	} catch {
 		/* corps non JSON */
@@ -96,6 +103,8 @@ async function parseError(res: Response): Promise<ApiClientError> {
 		onUnauthorized?.();
 	} else if (res.status === 403) {
 		message = message || 'Accès refusé';
+	} else if (res.status === 429) {
+		message = fromBody && message ? message : RATE_LIMIT_MESSAGE;
 	} else if (res.status === 422) {
 		message = message || 'Données invalides';
 	} else if (res.status >= 500) {

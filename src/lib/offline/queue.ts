@@ -252,6 +252,7 @@ export async function syncAll() {
 			if (err instanceof ApiClientError && err.status === 422) {
 				return markBatchValidationError(batch, err.message, err.errors);
 			}
+			// 429 : laisser remonter pour un backoff, sans marquer la file en erreur de validation.
 			throw err;
 		}
 

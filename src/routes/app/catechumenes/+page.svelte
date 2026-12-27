@@ -44,9 +44,12 @@
 
 	async function loadYear(id: number) {
 		loading = true;
+		const canSeeResults = ['cure', 'directeur', 'responsable_local', 'catechiste'].includes(
+			auth.user?.role ?? ''
+		);
 		const [enr, res, cls] = await Promise.all([
 			api.getEnrollments({ year_id: id, per_page: 10000 }),
-			api.getResults({ year_id: id }),
+			canSeeResults ? api.getResults({ year_id: id }) : Promise.resolve([]),
 			api.getClasses({ year_id: id })
 		]);
 		rows =

@@ -1167,7 +1167,8 @@ export function createPhase2Api(ctx: MockCtx) {
 		async getEmailOutbox() {
 			await ctx.delay();
 			const db = await ctx.ready();
-			ctx.requireUser(db);
+			const user = ctx.requireUser(db);
+			if (user.role !== 'admin') throw new ApiClientError(403, 'Accès refusé');
 			return db.emailOutbox.map((e) => ({ ...e }));
 		}
 	};

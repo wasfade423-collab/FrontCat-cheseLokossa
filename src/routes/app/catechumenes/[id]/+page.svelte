@@ -112,13 +112,13 @@
 					const users = await api.getUsers();
 					catechiste = users.find((u) => u.id === classe?.catechiste_id) ?? null;
 				}
-				if (auth.user?.role !== 'secretaire') {
+				if (auth.user?.role !== 'secretaire' && auth.user?.role !== 'admin') {
 					const results = await api.getResults({ class_id: enrollment.class_id, year_id: enrollment.year_id });
 					result = results.find((r) => r.enrollment_id === enrollment!.id) ?? null;
 					attendances = await api.getAttendances(enrollment.id);
 					grades = await api.getGrades(enrollment.id);
 					activites = await api.getCatechumeneActivites(id);
-				} else {
+				} else if (auth.user?.role === 'secretaire') {
 					statutPaiement = await api.getStatutPaiement(id);
 					const pays = await api.getPaiements({ q: cat.identifiant, per_page: 50 });
 					paiements = pays.data.filter((p) => p.catechumene_id === id);

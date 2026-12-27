@@ -45,6 +45,24 @@ describe('Étape 2 — réponses vides ou non JSON', () => {
 		await expect(apiRequest('/auth/logout', { method: 'POST', allowEmpty: true })).resolves.toBeUndefined();
 	});
 
+	it('traduit un 429 en message français clair', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue(
+				new Response('', {
+					status: 429,
+					statusText: 'Too Many Requests',
+					headers: { 'Content-Type': 'application/json' }
+				})
+			)
+		);
+
+		await expect(apiRequest('/auth/login', { method: 'POST' })).rejects.toMatchObject({
+			status: 429,
+			message: 'Trop de requêtes. Veuillez patienter une minute avant de réessayer.'
+		});
+	});
+
 	it('parse une réponse JSON valide', async () => {
 		vi.stubGlobal(
 			'fetch',

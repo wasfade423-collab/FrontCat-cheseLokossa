@@ -86,7 +86,7 @@ export function can(
 		return role === 'parent';
 	}
 	const entry = Object.entries(routes).find(([p]) => path === p || path.startsWith(p + '/'));
-	if (!entry) return path.startsWith('/app');
+	if (!entry) return false;
 	return entry[1].includes(role);
 }
 
