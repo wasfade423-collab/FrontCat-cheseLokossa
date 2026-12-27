@@ -81,10 +81,11 @@ test.describe('D. Curé', () => {
 	test('D7 : nominations d’un catéchiste et d’un responsable local', async ({ page }) => {
 		await login(page, COMPTES.cure);
 		await gotoApp(page, '/app/nominations');
+		await expect(page.getByTestId('nominations-ready')).toBeVisible();
 		await page.getByRole('button', { name: 'Affecter' }).click();
-		await expect(page.getByText('Affectation enregistrée')).toBeVisible();
+		await expect(page.getByTestId('toast').filter({ hasText: 'Affectation enregistrée' })).toBeVisible();
 		await page.getByRole('button', { name: 'Désigner' }).click();
-		await expect(page.getByText('Responsable désigné')).toBeVisible();
+		await expect(page.getByTestId('toast').filter({ hasText: 'Responsable désigné' })).toBeVisible();
 	});
 
 	test('D8 : « Clôturer » est désactivé tant qu’il reste des anomalies', async ({ page }) => {

@@ -1065,29 +1065,31 @@ export const mockApi: Api = {
 		const db = await ready();
 		const actor = requireUser(db);
 		if (actor.role !== 'cure') throw new ApiClientError(403, 'Accès refusé');
-		const user = db.users.find((u) => u.id === userId);
-		const cls = db.classes.find((c) => c.id === classId);
+		const uid = Number(userId);
+		const cid = Number(classId);
+		const user = db.users.find((u) => u.id === uid);
+		const cls = db.classes.find((c) => c.id === cid);
 		if (!user || !cls) throw new ApiClientError(404, 'Ressource introuvable');
 		if (user.role !== 'catechiste' && user.role !== 'responsable_local') {
 			throw new ApiClientError(422, 'L\'utilisateur doit être catéchiste');
 		}
 		const other = db.classes.find(
-			(c) => c.year_id === cls.year_id && c.catechiste_id === userId && c.id !== classId
+			(c) => c.year_id === cls.year_id && c.catechiste_id === uid && c.id !== cid
 		);
 		if (other) {
 			other.catechiste_id = null;
 		}
-		cls.catechiste_id = userId;
-		user.class_id = classId;
+		cls.catechiste_id = uid;
+		user.class_id = cid;
 		user.site_id = cls.site_id;
 		db.assignmentHistory.push({
 			id: db.nextIds.assignment++,
-			user_id: userId,
-			class_id: classId,
+			user_id: uid,
+			class_id: cid,
 			assigned_at: new Date().toISOString(),
 			assigned_by: actor.id
 		});
-		audit(db, actor, 'assignment.create', `${user.identifiant} → classe ${classId}`);
+		audit(db, actor, 'assignment.create', `${user.identifiant} → classe ${cid}`);
 		await saveDb();
 		return { ...cls };
 	},
@@ -1097,15 +1099,17 @@ export const mockApi: Api = {
 		const db = await ready();
 		const actor = requireUser(db);
 		if (actor.role !== 'cure') throw new ApiClientError(403, 'Accès refusé');
-		const site = db.sites.find((s) => s.id === siteId);
-		const user = db.users.find((u) => u.id === userId);
+		const sid = Number(siteId);
+		const uid = Number(userId);
+		const site = db.sites.find((s) => s.id === sid);
+		const user = db.users.find((u) => u.id === uid);
 		if (!site || !user) throw new ApiClientError(404, 'Ressource introuvable');
 		if (site.est_paroisse) {
 			throw new ApiClientError(422, 'La paroisse n\'a pas de responsable local');
 		}
 		user.role = 'responsable_local';
-		user.site_id = siteId;
-		db.siteResponsables[siteId] = userId;
+		user.site_id = sid;
+		db.siteResponsables[sid] = uid;
 		audit(db, actor, 'site.responsable', `${site.nom} → ${user.identifiant}`);
 		await saveDb();
 	},
