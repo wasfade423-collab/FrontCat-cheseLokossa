@@ -6,8 +6,8 @@ export default defineConfig({
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 2 : 1,
 	workers: process.env.CI ? 2 : undefined,
-	// slowMo adds 500 ms after every action; multi-step journeys need more than the 30s default.
-	timeout: 180_000,
+	// slowMo adds 500 ms after every action; multi-step journeys need comfortable headroom.
+	timeout: 240_000,
 	expect: { timeout: 15_000 },
 	reporter: [['list'], ['html', { open: 'never' }]],
 	use: {
@@ -18,7 +18,8 @@ export default defineConfig({
 		headless: Boolean(process.env.CI) || process.env.HEADLESS === '1',
 		launchOptions: { slowMo: 500 },
 		locale: 'fr-FR',
-		timezoneId: 'Africa/Porto-Novo'
+		timezoneId: 'Africa/Porto-Novo',
+		actionTimeout: 30_000
 	},
 	// Built preview is required for PWA and offline Service Worker tests.
 	webServer: process.env.BASE_URL

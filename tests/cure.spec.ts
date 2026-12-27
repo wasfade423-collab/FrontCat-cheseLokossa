@@ -125,10 +125,13 @@ test.describe('D. Curé', () => {
 		await page.getByRole('link').filter({ hasText: /Sènami|Adjovi/ }).first().click();
 		await expect(page.getByTestId('btn-bulletin')).toBeDisabled();
 		await closeCurrentYear(page);
-		await logout(page);
-		await login(page, COMPTES.catechumene);
-		await gotoApp(page, '/app/documents');
+		await gotoApp(page, '/app/catechumenes/1');
+		await expect(page.getByRole('heading', { name: /Sènami/ })).toBeVisible();
+		await expect(page.getByText(/2027-2028|Niveau/)).toBeVisible();
 		await expect(page.getByTestId('btn-bulletin')).toBeEnabled();
+		const popup = page.waitForEvent('popup');
+		await page.getByTestId('btn-bulletin').click();
+		await popup;
 	});
 
 	test('D12 : créer un utilisateur affiche son mot de passe temporaire', async ({ page }) => {

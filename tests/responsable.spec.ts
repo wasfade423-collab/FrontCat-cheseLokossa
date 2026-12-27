@@ -15,6 +15,7 @@ test.describe('E. Responsable local', () => {
 	}) => {
 		await login(page, COMPTES.responsable1);
 		await gotoApp(page, '/app/deliberation');
+		await expect(page.getByTestId('deliberation-row').first()).toBeVisible();
 		await expect(page.getByRole('tab', { name: 'Paroisse' })).toHaveCount(0);
 		await expect(page.getByRole('main').getByText(/Saint-Pierre|Notre-Dame|Paroisse Saint-Joseph/)).toHaveCount(0);
 		await expect(page.getByRole('button', { name: /admettre|refuser|recaler/i })).toHaveCount(0);

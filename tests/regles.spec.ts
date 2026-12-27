@@ -73,6 +73,7 @@ test.describe('G. Règles de calcul et de décision', () => {
 	}) => {
 		await login(page, COMPTES.directeur);
 		await gotoApp(page, '/app/deliberation');
+		await expect(page.getByTestId('deliberation-row').first()).toBeVisible();
 		await page.getByRole('button', { name: 'N3', exact: true }).click();
 		const refused = page.getByTestId('deliberation-row').filter({ hasText: 'Retraite non effectuée' });
 		await expect(refused.first()).toBeVisible();
@@ -85,9 +86,12 @@ test.describe('G. Règles de calcul et de décision', () => {
 
 		await login(page, COMPTES.directeur);
 		await gotoApp(page, '/app/deliberation');
+		await expect(page.getByTestId('deliberation-row').first()).toBeVisible();
 		await page.getByRole('button', { name: 'N3', exact: true }).click();
 		const row = page.getByTestId('deliberation-row').filter({ hasText: 'Retraite non effectuée' }).first();
+		await expect(row.getByText(/Validé — verrouillé/)).toHaveCount(0);
 		await row.getByTestId('btn-admettre').click();
+		await expect(page.getByLabel('Motif')).toBeVisible();
 		await page.getByLabel('Motif').fill('Rattrapage de retraite autorisé');
 		await page.getByTestId('btn-enregistrer').click();
 		await expect(page.getByText('Décision enregistrée')).toBeVisible();

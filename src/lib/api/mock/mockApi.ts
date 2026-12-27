@@ -214,6 +214,22 @@ function classLockReason(db: DemoDb, classId: number): string | null {
 	return null;
 }
 
+function assertCanAccessSession(
+	db: DemoDb,
+	user: User,
+	session: { class_id: number }
+): void {
+	if (user.role === 'catechiste' && user.class_id && session.class_id !== user.class_id) {
+		throw new ApiClientError(403, 'Accès non autorisé');
+	}
+	if (user.role === 'responsable_local' && user.site_id) {
+		const cls = db.classes.find((c) => c.id === session.class_id);
+		if (cls && cls.site_id !== user.site_id) {
+			throw new ApiClientError(403, 'Accès non autorisé');
+		}
+	}
+}
+
 function assertClassUnlocked(db: DemoDb, classId: number): void {
 	const reason = classLockReason(db, classId);
 	if (reason) throw new ApiClientError(423, reason);
@@ -1317,9 +1333,20 @@ export const mockApi: Api = {
 	async getSessions(params = {}) {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
+		if (
+			user.role === 'catechiste' &&
+			user.class_id &&
+			params.class_id !== undefined &&
+			params.class_id !== user.class_id
+		) {
+			throw new ApiClientError(403, 'Accès non autorisé');
+		}
 		return db.sessions
 			.filter((s) => {
+				if (user.role === 'catechiste' && user.class_id && s.class_id !== user.class_id) {
+					return false;
+				}
 				if (params.class_id !== undefined && s.class_id !== params.class_id) return false;
 				if (params.type && s.type !== params.type) return false;
 				if (params.from && s.date < params.from) return false;
@@ -1357,7 +1384,10 @@ export const mockApi: Api = {
 	async getSessionAttendances(sessionId) {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
+		const session = db.sessions.find((s) => s.id === sessionId);
+		if (!session) throw new ApiClientError(404, 'Séance introuvable');
+		assertCanAccessSession(db, user, session);
 		return [...(db.attendances[sessionId] ?? [])];
 	},
 
@@ -1368,9 +1398,7 @@ export const mockApi: Api = {
 		const session = db.sessions.find((s) => s.id === sessionId);
 		if (!session) throw new ApiClientError(404, 'Séance introuvable');
 		assertClassUnlocked(db, session.class_id);
-		if (user.role === 'catechiste' && user.class_id && session.class_id !== user.class_id) {
-			throw new ApiClientError(403, 'Accès refusé');
-		}
+		assertCanAccessSession(db, user, session);
 		if (user.role === 'responsable_local') {
 			throw new ApiClientError(403, 'Le responsable local consulte les présences en lecture seule');
 		}

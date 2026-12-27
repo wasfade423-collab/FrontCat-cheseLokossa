@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api, type Attendance, type Enrollment, type PresenceStatus } from '#lib/api';
+	import { api, ApiClientError, type Attendance, type Enrollment, type PresenceStatus } from '#lib/api';
 	import { auth } from '#lib/stores/auth.svelte';
 	import { ui } from '#lib/stores/ui.svelte';
 	import { syncStore } from '#lib/stores/sync.svelte';
@@ -11,6 +11,7 @@
 	import PendingSyncBadge from '#lib/components/domain/PendingSyncBadge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Input from '#lib/components/ui/Input.svelte';
+	import Card from '#lib/components/ui/Card.svelte';
 	import Skeleton from '#lib/components/ui/Skeleton.svelte';
 	import StatCard from '#lib/components/ui/StatCard.svelte';
 	import { formatDate } from '#lib/utils/format';
@@ -27,20 +28,53 @@
 	let lockReason = $state('');
 	let classId = $state(0);
 	let pendingLabel = $state<string | null>(null);
+	let denied = $state(false);
 	const sessionId = $derived(Number(page.params.id));
 	const futureSession = $derived(isFutureIso(sessionDate));
 	const readOnly = $derived(auth.user?.role === 'responsable_local' || locked || futureSession);
 
+	function refuseAccess() {
+		denied = true;
+		enrollments = [];
+		classId = 0;
+		loading = false;
+	}
+
+	function isAccessError(e: unknown): boolean {
+		return e instanceof ApiClientError && (e.status === 403 || e.status === 404);
+	}
+
 	async function load() {
 		loading = true;
+		denied = false;
 		try {
-			const sessions = await api.getSessions({});
+			const sessions = await api.getSessions(
+				auth.user?.role === 'catechiste' && auth.user.class_id
+					? { class_id: auth.user.class_id }
+					: {}
+			);
 			const session = sessions.find((s) => s.id === sessionId);
-			sessionDate = session?.date || '';
-			sessionLabel = session?.intitule || (session?.type === 'messe' ? 'Messe' : 'Séance');
-			classId = session?.class_id || 0;
+			if (!session) {
+				refuseAccess();
+				return;
+			}
+			if (
+				auth.user?.role === 'catechiste' &&
+				auth.user.class_id &&
+				session.class_id !== auth.user.class_id
+			) {
+				refuseAccess();
+				return;
+			}
+			sessionDate = session.date || '';
+			sessionLabel = session.intitule || (session.type === 'messe' ? 'Messe' : 'Séance');
+			classId = session.class_id || 0;
 			if (isFutureIso(sessionDate)) ui.toast(FUTURE_ATTENDANCE_MESSAGE, 'warning');
-		} catch {
+		} catch (e) {
+			if (isAccessError(e)) {
+				refuseAccess();
+				return;
+			}
 			classId = classId || 0;
 		}
 		if (!classId) {
@@ -60,7 +94,11 @@
 			existing = attendances;
 			locked = lock.locked;
 			lockReason = lock.reason ?? '';
-		} catch {
+		} catch (e) {
+			if (isAccessError(e)) {
+				refuseAccess();
+				return;
+			}
 			/* hors-ligne : on affiche quand même les saisies locales */
 		}
 		const merged = mergePendingAttendances(existing, await listQueue(), auth.user?.id ?? null, sessionId);
@@ -148,6 +186,11 @@
 </script>
 
 <div class="page space-y-4">
+	{#if denied}
+		<Card>
+			<p>Accès non autorisé</p>
+		</Card>
+	{:else}
 	<div class="flex flex-wrap items-end justify-between gap-3">
 		<div>
 			<h1 class="font-serif text-2xl text-[var(--color-primary)]">
@@ -194,5 +237,6 @@
 				/>
 			{/each}
 		</div>
+	{/if}
 	{/if}
 </div>
