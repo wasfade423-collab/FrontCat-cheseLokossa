@@ -70,12 +70,21 @@ import {
 } from './presence';
 import { notifyAbsence, notifyEvaluationCreated, notifyParentsOfType, prefsFor } from './notify';
 import { createPhase2Api, mouvementsGeres } from './phase2';
+import { createPhase3Api, ensureTarifs, launchYearPaymentRecap } from './phase3';
 import {
-	createPhase3Api,
-	enrollmentVisibleTo,
-	ensureTarifs,
-	launchYearPaymentRecap
-} from './phase3';
+	assertCanAccessCatechumene,
+	assertCanAccessClass,
+	assertCanAccessEnrollment,
+	assertRole,
+	canSeePaymentAmounts,
+	enrollmentVisibleInList,
+	publicDirectoryUser
+} from './access';
+import {
+	assertRateLimit,
+	RATE_LIMIT_LOGIN_MESSAGE,
+	RATE_LIMIT_PASSWORD_MESSAGE
+} from '../rateLimit';
 
 let currentToken: string | null = null;
 
@@ -227,6 +236,15 @@ function assertCanAccessSession(
 		if (cls && cls.site_id !== user.site_id) {
 			throw new ApiClientError(403, 'Accès non autorisé');
 		}
+	}
+	if (
+		user.role !== 'catechiste' &&
+		user.role !== 'responsable_local' &&
+		user.role !== 'cure' &&
+		user.role !== 'admin' &&
+		user.role !== 'directeur'
+	) {
+		throw new ApiClientError(403, 'Accès non autorisé');
 	}
 }
 
@@ -388,6 +406,7 @@ function findOrCreateClass(
 export const mockApi: Api = {
 	async login(identifiant, password): Promise<LoginResponse> {
 		await delay();
+		assertRateLimit(`login:${identifiant.trim().toLowerCase()}`, RATE_LIMIT_LOGIN_MESSAGE);
 		const db = await ready();
 		const user = db.users.find((u) => u.identifiant === identifiant);
 		if (!user || db.passwords[identifiant] !== password) {
@@ -428,6 +447,7 @@ export const mockApi: Api = {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
+		assertRateLimit(`change-password:${user.id}`, RATE_LIMIT_PASSWORD_MESSAGE);
 		if (db.passwords[user.identifiant] !== currentPassword) {
 			throw new ApiClientError(422, 'Mot de passe actuel incorrect', {
 				current_password: ['Mot de passe actuel incorrect']
@@ -539,7 +559,8 @@ export const mockApi: Api = {
 	async getYearSettings(yearId): Promise<YearSettings> {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
+		assertRole(user, ['directeur', 'cure', 'admin']);
 		const levels = db.yearSettings[yearId];
 		if (!levels) throw new ApiClientError(404, 'Paramètres introuvables');
 		const meta = db.yearSettingsMeta[yearId] ?? {};
@@ -549,7 +570,7 @@ export const mockApi: Api = {
 			poids_mouvements: meta.poids_mouvements ?? 10,
 			fige_le: meta.fige_le ?? null,
 			repris_de: meta.repris_de ?? null,
-			tarifs: { ...ensureTarifs(db, yearId) }
+			tarifs: canSeePaymentAmounts(user.role) ? { ...ensureTarifs(db, yearId) } : undefined
 		};
 	},
 
@@ -632,7 +653,8 @@ export const mockApi: Api = {
 	async closureCheck(yearId): Promise<ClosureIssue[]> {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
+		assertRole(user, ['cure', 'directeur', 'admin']);
 		const issues: ClosureIssue[] = [];
 		const yearClasses = db.classes.filter((c) => c.year_id === yearId);
 
@@ -889,6 +911,7 @@ export const mockApi: Api = {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
+		assertRole(user, ['cure', 'admin', 'directeur']);
 		const cls = db.classes.find((c) => c.id === id);
 		if (!cls) throw new ApiClientError(404, 'Classe introuvable');
 		Object.assign(cls, data);
@@ -900,14 +923,22 @@ export const mockApi: Api = {
 	async getUsers(params = {}) {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const actor = requireUser(db);
+		assertRole(actor, [
+			'cure',
+			'directeur',
+			'admin',
+			'responsable_local',
+			'catechiste',
+			'secretaire'
+		]);
 		return db.users
 			.filter((u) => {
 				if (params.role && u.role !== params.role) return false;
 				if (params.site_id !== undefined && u.site_id !== params.site_id) return false;
 				return true;
 			})
-			.map((u) => ({ ...u }));
+			.map((u) => publicDirectoryUser(u, actor));
 	},
 
 	async createUser(data: CreateUserInput): Promise<CreateUserResponse> {
@@ -1117,7 +1148,8 @@ export const mockApi: Api = {
 	async checkDuplicate(nom, date_naissance) {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
+		assertRole(user, ['secretaire', 'cure', 'admin']);
 		return db.catechumenes.some(
 			(c) =>
 				c.nom.toLowerCase() === nom.toLowerCase() && c.date_naissance === date_naissance
@@ -1220,7 +1252,7 @@ export const mockApi: Api = {
 		const q = params.q?.toLowerCase().trim();
 
 		let list = getStoredEnrollments(db).filter((e) => {
-			if (!enrollmentVisibleTo(user, e)) return false;
+			if (!enrollmentVisibleInList(db, user, e)) return false;
 			if (params.year_id !== undefined && e.year_id !== params.year_id) return false;
 			if (params.class_id !== undefined && e.class_id !== params.class_id) return false;
 			if (params.site_id !== undefined && e.site_id !== params.site_id) return false;
@@ -1300,7 +1332,8 @@ export const mockApi: Api = {
 	async getCatechumeneHistory(id) {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
+		assertCanAccessCatechumene(db, user, id);
 		return sortDesc(
 			getStoredEnrollments(db)
 				.filter((e) => e.catechumene_id === id)
@@ -1317,6 +1350,7 @@ export const mockApi: Api = {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
+		assertRole(user, ['cure', 'admin']);
 		if (!motif?.trim()) {
 			throw new ApiClientError(422, 'Motif obligatoire', {
 				motif: ['Le motif est obligatoire']
@@ -1346,9 +1380,25 @@ export const mockApi: Api = {
 		) {
 			throw new ApiClientError(403, 'Accès non autorisé');
 		}
+		if (params.class_id !== undefined) {
+			assertCanAccessClass(db, user, params.class_id);
+		}
 		return db.sessions
 			.filter((s) => {
 				if (user.role === 'catechiste' && user.class_id && s.class_id !== user.class_id) {
+					return false;
+				}
+				if (user.role === 'responsable_local' && user.site_id) {
+					const cls = db.classes.find((c) => c.id === s.class_id);
+					if (!cls || cls.site_id !== user.site_id) return false;
+				}
+				if (
+					user.role !== 'catechiste' &&
+					user.role !== 'responsable_local' &&
+					user.role !== 'cure' &&
+					user.role !== 'directeur' &&
+					user.role !== 'admin'
+				) {
 					return false;
 				}
 				if (params.class_id !== undefined && s.class_id !== params.class_id) return false;
@@ -1365,6 +1415,13 @@ export const mockApi: Api = {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
+		if (user.role === 'catechiste') {
+			if (!user.class_id || data.class_id !== user.class_id) {
+				throw new ApiClientError(403, 'Accès non autorisé');
+			}
+		} else if (user.role !== 'cure' && user.role !== 'admin') {
+			throw new ApiClientError(403, 'Accès refusé');
+		}
 		if (isFutureIso(data.date)) {
 			throw new ApiClientError(422, FUTURE_SESSION_MESSAGE, {
 				date: ['La date doit être antérieure ou égale à aujourd’hui']
@@ -1449,7 +1506,8 @@ export const mockApi: Api = {
 	async getAttendances(enrollmentId): Promise<AttendanceWithSession[]> {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
+		assertCanAccessEnrollment(db, user, enrollmentId);
 		const result: AttendanceWithSession[] = [];
 		for (const session of db.sessions) {
 			const att = (db.attendances[session.id] ?? []).find(
@@ -1471,7 +1529,8 @@ export const mockApi: Api = {
 	async getAttendanceGrid(classId): Promise<AttendanceGrid> {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
+		assertCanAccessClass(db, user, classId);
 		const sessions = db.sessions
 			.filter((s) => s.class_id === classId)
 			.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
@@ -1632,7 +1691,12 @@ export const mockApi: Api = {
 	async getEvaluationGrades(evaluationId, classId?) {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
+		if (classId !== undefined) {
+			assertCanAccessClass(db, user, classId);
+		} else {
+			assertRole(user, ['cure', 'directeur', 'admin']);
+		}
 		let grades = [...(db.grades[evaluationId] ?? [])];
 		if (classId !== undefined) {
 			const enrIds = new Set(
@@ -1705,7 +1769,8 @@ export const mockApi: Api = {
 	async getGrades(enrollmentId): Promise<GradeWithEvaluation[]> {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
+		assertCanAccessEnrollment(db, user, enrollmentId);
 		const result: GradeWithEvaluation[] = [];
 		for (const ev of db.evaluations) {
 			const g = (db.grades[ev.id] ?? []).find((x) => x.enrollment_id === enrollmentId);
@@ -1778,9 +1843,16 @@ export const mockApi: Api = {
 	async getResults(params = {}) {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
+		assertRole(user, ['cure', 'directeur', 'responsable_local', 'catechiste']);
 		return getStoredEnrollments(db)
 			.filter((e) => {
+				if (user.role === 'catechiste' && user.class_id && e.class_id !== user.class_id) {
+					return false;
+				}
+				if (user.role === 'responsable_local' && user.site_id && e.site_id !== user.site_id) {
+					return false;
+				}
 				if (params.year_id !== undefined && e.year_id !== params.year_id) return false;
 				if (params.level_id !== undefined && e.level_id !== params.level_id) return false;
 				if (params.site_id !== undefined && e.site_id !== params.site_id) return false;
@@ -1872,7 +1944,8 @@ export const mockApi: Api = {
 	async getValidations(yearId: number): Promise<ValidationRecord[]> {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
+		assertRole(user, ['cure', 'directeur', 'admin', 'responsable_local', 'catechiste']);
 		return db.validations.filter((v) => v.year_id === yearId).map((v) => ({ ...v }));
 	},
 
@@ -1977,7 +2050,8 @@ export const mockApi: Api = {
 	async getCureDashboard(): Promise<CureDashboard> {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
+		assertRole(user, ['cure', 'admin']);
 		const year =
 			db.years.find((y) => y.statut === 'ouverte' || y.statut === 'en_deliberation') ??
 			db.years[db.years.length - 1]!;
@@ -2057,7 +2131,11 @@ export const mockApi: Api = {
 	async getSiteDashboard(siteId): Promise<SiteDashboard> {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
+		assertRole(user, ['responsable_local', 'cure', 'directeur', 'admin']);
+		if (user.role === 'responsable_local' && user.site_id !== siteId) {
+			throw new ApiClientError(403, 'Accès non autorisé');
+		}
 		const year =
 			db.years.find((y) => y.statut === 'ouverte' || y.statut === 'en_deliberation') ??
 			db.years[db.years.length - 1]!;
@@ -2114,6 +2192,7 @@ export const mockApi: Api = {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
+		assertRole(user, ['catechiste', 'admin']);
 		const currentYearId =
 			db.years.find((y) => y.statut === 'ouverte' || y.statut === 'en_deliberation')?.id ??
 			db.years.find((y) => y.statut === 'preparee')?.id ??
@@ -2172,7 +2251,8 @@ export const mockApi: Api = {
 	async getDirecteurDashboard(): Promise<DirecteurDashboard> {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
+		assertRole(user, ['directeur', 'cure', 'admin']);
 		const year =
 			db.years.find((y) => y.statut === 'ouverte' || y.statut === 'en_deliberation') ??
 			db.years[db.years.length - 1]!;
@@ -2256,9 +2336,8 @@ export const mockApi: Api = {
 	async downloadBulletin(enrollmentId) {
 		await delay();
 		const db = await ready();
-		requireUser(db);
-		const e = getStoredEnrollments(db).find((x) => x.id === enrollmentId);
-		if (!e) throw new ApiClientError(404, 'Inscription introuvable');
+		const user = requireUser(db);
+		const e = assertCanAccessEnrollment(db, user, enrollmentId);
 		const year = db.years.find((y) => y.id === e.year_id);
 		if (year?.statut !== 'cloturee') {
 			throw new ApiClientError(422, 'Le bulletin est disponible dès que le Curé clôture l\'année');
@@ -2323,7 +2402,8 @@ export const mockApi: Api = {
 	async downloadAttestation(catechumeneId) {
 		await delay();
 		const db = await ready();
-		requireUser(db);
+		const user = requireUser(db);
+		assertCanAccessCatechumene(db, user, catechumeneId);
 		const c = db.catechumenes.find((x) => x.id === catechumeneId);
 		if (!c) throw new ApiClientError(404, 'Catéchumène introuvable');
 		return htmlBlob(
@@ -2443,6 +2523,8 @@ export const mockApi: Api = {
 		await delay();
 		const db = await ready();
 		const user = requireUser(db);
+		assertRole(user, ['cure', 'directeur', 'responsable_local', 'admin']);
+		assertCanAccessClass(db, user, classId);
 		const cls = db.classes.find((c) => c.id === classId);
 		const targetId = cls?.catechiste_id ?? undefined;
 		const session = sessionId ? db.sessions.find((s) => s.id === sessionId) : undefined;
