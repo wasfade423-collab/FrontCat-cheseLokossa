@@ -81,10 +81,11 @@ test.describe('D. Curé', () => {
 	test('D7 : nominations d’un catéchiste et d’un responsable local', async ({ page }) => {
 		await login(page, COMPTES.cure);
 		await gotoApp(page, '/app/nominations');
+		await expect(page.getByTestId('nominations-ready')).toBeVisible();
 		await page.getByRole('button', { name: 'Affecter' }).click();
-		await expect(page.getByText('Affectation enregistrée')).toBeVisible();
+		await expect(page.getByTestId('toast').filter({ hasText: 'Affectation enregistrée' })).toBeVisible();
 		await page.getByRole('button', { name: 'Désigner' }).click();
-		await expect(page.getByText('Responsable désigné')).toBeVisible();
+		await expect(page.getByTestId('toast').filter({ hasText: 'Responsable désigné' })).toBeVisible();
 	});
 
 	test('D8 : « Clôturer » est désactivé tant qu’il reste des anomalies', async ({ page }) => {
@@ -125,10 +126,13 @@ test.describe('D. Curé', () => {
 		await page.getByRole('link').filter({ hasText: /Sènami|Adjovi/ }).first().click();
 		await expect(page.getByTestId('btn-bulletin')).toBeDisabled();
 		await closeCurrentYear(page);
-		await logout(page);
-		await login(page, COMPTES.catechumene);
-		await gotoApp(page, '/app/documents');
+		await gotoApp(page, '/app/catechumenes/1');
+		await expect(page.getByRole('heading', { name: /Sènami/ })).toBeVisible();
+		await expect(page.getByText(/2027-2028|Niveau/)).toBeVisible();
 		await expect(page.getByTestId('btn-bulletin')).toBeEnabled();
+		const popup = page.waitForEvent('popup');
+		await page.getByTestId('btn-bulletin').click();
+		await popup;
 	});
 
 	test('D12 : créer un utilisateur affiche son mot de passe temporaire', async ({ page }) => {

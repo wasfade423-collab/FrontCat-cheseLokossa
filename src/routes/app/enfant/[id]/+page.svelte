@@ -6,8 +6,10 @@
 		type GradeWithEvaluation,
 		type ParentDashboardEnfant,
 		type ParentEnfantPresences,
+		type Classe,
 		type ResultRow,
-		type StatutPaiementFamille
+		type StatutPaiementFamille,
+		type Year
 	} from '#lib/api';
 	import { openBlob } from '#lib/utils/format';
 	import { ui } from '#lib/stores/ui.svelte';
@@ -21,6 +23,7 @@
 	import DecisionBadge from '#lib/components/domain/DecisionBadge.svelte';
 	import { formatDate, formatPercent } from '#lib/utils/format';
 	import { fr } from '#lib/i18n/fr';
+	import { bulletinAvailable, latestClosedYear } from '#lib/utils/years';
 
 	const id = $derived(Number(page.params.id));
 	let enfant = $state<ParentDashboardEnfant | null>(null);
@@ -28,9 +31,18 @@
 	let notes = $state<GradeWithEvaluation[]>([]);
 	let resultats = $state<ResultRow[]>([]);
 	let paiement = $state<StatutPaiementFamille | null>(null);
+	let years = $state<Year[]>([]);
+	let classes = $state<Classe[]>([]);
 	let tab = $state('presences');
 	let loading = $state(true);
 	let denied = $state(false);
+	const bulletinLocked = $derived(!bulletinAvailable(years));
+	const bulletinEnrollmentId = $derived.by(() => {
+		const closed = latestClosedYear(years);
+		if (!closed) return null;
+		const row = resultats.find((r) => classes.find((c) => c.id === r.class_id)?.year_id === closed.id);
+		return row?.enrollment_id ?? null;
+	});
 
 	async function load() {
 		loading = true;
@@ -44,11 +56,13 @@
 				goto('/app/dashboard');
 				return;
 			}
-			[presences, notes, resultats, paiement] = await Promise.all([
+			[presences, notes, resultats, paiement, years, classes] = await Promise.all([
 				api.getParentEnfantPresences(id),
 				api.getParentEnfantNotes(id),
 				api.getParentEnfantResultats(id),
-				api.getStatutPaiement(id)
+				api.getStatutPaiement(id),
+				api.getYears(),
+				api.getClasses({})
 			]);
 		} catch (e) {
 			denied = true;
@@ -172,9 +186,12 @@
 				<Button
 					class="mt-3"
 					variant="secondary"
+					disabled={bulletinLocked || !bulletinEnrollmentId}
+					data-testid="btn-bulletin"
 					onclick={async () => {
+						if (bulletinLocked || !bulletinEnrollmentId) return;
 						try {
-							const blob = await api.downloadBulletin(enfant!.enrollment.id);
+							const blob = await api.downloadBulletin(bulletinEnrollmentId);
 							window.open(URL.createObjectURL(blob), '_blank');
 						} catch (e) {
 							ui.toast(e instanceof Error ? e.message : 'Bulletin indisponible', 'error');

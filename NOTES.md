@@ -87,9 +87,6 @@ Mot de passe commun : `Demo1234`. `secretaire1` doit changer son mot de passe à
 
 Ces points ont été distingués des erreurs de sélecteur pendant `npx playwright test --project=pc`.
 
-- Après clôture, la fiche catéchumène du curé charge l’inscription de l’année suivante (préparée) : le bouton bulletin reste désactivé. Le téléchargement fonctionne depuis `/app/documents` du catéchumène une fois l’année close.
-- La fiche enfant côté parent propose « Ouvrir le bulletin » même avant clôture ; l’API refuse ensuite avec un toast.
-- Un catéchiste qui ouvre `/app/presences/<séance d’une autre classe>` n’obtient pas « Accès non autorisé » : la liste d’élèves est simplement vide, sans bouton d’enregistrement.
 - Le catalogue A3 indique que le curé ne peut pas ouvrir `/app/parametres-annee` ; l’application l’autorise (tarifs). Le catalogue A4 indique que le responsable local ne peut pas ouvrir `/app/catechumenes` ; l’application l’autorise pour sa station.
 - Le seed de démo valide déjà toutes les classes et complète les saisies : les scénarios de validation / clôture / saisie doivent d’abord annuler une validation pour retrouver un état éditable.
 

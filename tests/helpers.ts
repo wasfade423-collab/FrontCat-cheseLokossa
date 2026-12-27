@@ -43,35 +43,40 @@ export async function waitForAppReady(page: Page): Promise<void> {
 	await expect(page.getByText('Chargement…')).toHaveCount(0, { timeout: 20_000 });
 }
 
-export async function dismissBlockingModals(page: Page): Promise<void> {
+export async function dismissBlockingModals(
+	page: Page,
+	opts: { waitForAppear?: boolean } = {}
+): Promise<void> {
 	const evalDialog = page.getByRole('dialog', { name: 'Nouvelle évaluation' });
 	const eventDialog = page.getByRole('dialog', { name: 'Nouvel événement' });
-	const appearUntil = Date.now() + 2_500;
-	while (Date.now() < appearUntil) {
-		if (
-			(await evalDialog.isVisible().catch(() => false)) ||
-			(await eventDialog.isVisible().catch(() => false)) ||
-			(await page.getByRole('button', { name: "J'ai pris connaissance" }).isVisible().catch(() => false))
-		) {
-			break;
-		}
-		await page.waitForTimeout(200);
+	const ack = page.getByRole('button', { name: /j'ai pris connaissance/i });
+
+	const modalVisible = async () =>
+		(await evalDialog.isVisible().catch(() => false)) ||
+		(await eventDialog.isVisible().catch(() => false)) ||
+		(await ack.first().isVisible().catch(() => false));
+
+	if (opts.waitForAppear && !(await modalVisible())) {
+		await Promise.race([
+			evalDialog.waitFor({ state: 'visible', timeout: 4_000 }),
+			eventDialog.waitFor({ state: 'visible', timeout: 4_000 }),
+			ack.first().waitFor({ state: 'visible', timeout: 4_000 })
+		]).catch(() => undefined);
 	}
 
 	for (let i = 0; i < 4; i++) {
 		if (await evalDialog.isVisible().catch(() => false)) {
-			await evalDialog.getByRole('button', { name: "J'ai pris connaissance" }).click();
+			await evalDialog.getByRole('button', { name: /j'ai pris connaissance/i }).click();
 			await evalDialog.waitFor({ state: 'hidden', timeout: 8_000 });
 			continue;
 		}
 		if (await eventDialog.isVisible().catch(() => false)) {
-			await eventDialog.getByRole('button', { name: "J'ai pris connaissance" }).click();
+			await eventDialog.getByRole('button', { name: /j'ai pris connaissance/i }).click();
 			await eventDialog.waitFor({ state: 'hidden', timeout: 8_000 });
 			continue;
 		}
-		const ack = page.getByRole('button', { name: "J'ai pris connaissance" });
-		if (await ack.isVisible().catch(() => false)) {
-			await ack.click();
+		if (await ack.first().isVisible().catch(() => false)) {
+			await ack.first().click();
 			continue;
 		}
 		return;
@@ -105,11 +110,7 @@ export async function login(page: Page, identifiant: string, mdp = MDP) {
 
 	await expect(page).toHaveURL(/\/app\//, { timeout: 20_000 });
 	await waitForAppReady(page);
-	const prisConnaissance = page.getByRole('button', { name: /j'ai pris connaissance/i });
-	if (await prisConnaissance.first().isVisible({ timeout: 10_000 }).catch(() => false)) {
-		await prisConnaissance.first().click();
-	}
-	await dismissBlockingModals(page);
+	await dismissBlockingModals(page, { waitForAppear: true });
 }
 
 export async function logout(page: Page): Promise<void> {
@@ -130,7 +131,9 @@ export async function logout(page: Page): Promise<void> {
 /** Vérifie qu'une page interdite renvoie « Accès non autorisé » et revient au tableau de bord. */
 export async function expectAccesRefuse(page: Page, chemin: string) {
 	await page.goto(chemin);
-	await expect(page.getByText(/accès non autorisé/i)).toBeVisible();
+	await expect(
+		page.getByTestId('toast').filter({ hasText: /accès non autorisé/i }).first()
+	).toBeVisible();
 	await expect(page).toHaveURL(/dashboard|mes-mouvements/);
 }
 
@@ -149,8 +152,15 @@ export async function unlockClass(page: Page, className: string): Promise<void> 
 	await expect(page.getByRole('heading', { name: 'Validations' })).toBeVisible();
 	const row = page.getByTestId('validation-row').filter({ hasText: className });
 	await expect(row).toHaveCount(1);
-	if (await row.getByTestId('btn-valider').isVisible().catch(() => false)) return;
-	await expect(row.getByText(/Validé/)).toBeVisible();
+	// Les classes s'affichent avant getValidations : « Valider » peut apparaître trop tôt.
+	const locked = row.getByTestId('validation-status');
+	const unlocked = row.getByTestId('btn-valider');
+	try {
+		await locked.waitFor({ state: 'visible', timeout: 8_000 });
+	} catch {
+		await expect(unlocked).toBeVisible();
+		return;
+	}
 	await row.getByRole('button', { name: 'Annuler la validation' }).click();
 	await page.getByLabel('Motif').fill('Correction E2E des saisies');
 	await page.getByRole('dialog').getByRole('button', { name: 'Annuler la validation' }).click();

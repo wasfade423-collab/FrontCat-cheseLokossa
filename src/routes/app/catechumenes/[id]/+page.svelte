@@ -36,6 +36,7 @@
 		todayIso
 	} from '#lib/utils/dates';
 	import { fr } from '#lib/i18n/fr';
+	import { activeYear, bulletinAvailable, latestClosedYear } from '#lib/utils/years';
 
 	const id = $derived(Number(page.params.id));
 	let cat = $state<Catechumene | null>(null);
@@ -70,9 +71,9 @@
 	const maxNaissance = maxCatechumeneBirthDateIso(today);
 	let paiements = $state<Paiement[]>([]);
 	let statutPaiement = $state<StatutPaiementFamille | null>(null);
+	let bulletinEnrollment = $state<Enrollment | null>(null);
 	const isSecretaire = $derived(auth.user?.role === 'secretaire' || auth.user?.role === 'cure');
-	const currentYear = $derived(years.find((y) => y.id === enrollment?.year_id) ?? years.find((y) => y.statut !== 'cloturee') ?? years.at(-1) ?? null);
-	const bulletinLocked = $derived(currentYear?.statut !== 'cloturee');
+	const bulletinLocked = $derived(!bulletinAvailable(years) || !bulletinEnrollment);
 
 	async function load() {
 		loading = true;
@@ -94,11 +95,15 @@
 				const c = cls.find((x) => x.id === h.class_id);
 				return c && ys.find((y) => y.id === c.year_id)?.statut === 'cloturee';
 			});
-			const currentYear = ys.find((y) => y.statut !== 'cloturee') ?? ys.at(-1);
+			const displayYear = activeYear(ys);
+			const closedYear = latestClosedYear(ys);
+			const mine = enrs.data.filter((e) => e.catechumene.id === id);
 			enrollment =
-				enrs.data.find((e) => e.catechumene.id === id && e.year_id === currentYear?.id) ??
-				enrs.data.find((e) => e.catechumene.id === id) ??
+				mine.find((e) => e.year_id === displayYear?.id) ??
+				mine[0] ??
 				null;
+			bulletinEnrollment =
+				closedYear != null ? (mine.find((e) => e.year_id === closedYear.id) ?? null) : null;
 			if (enrollment) {
 				classe = cls.find((c) => c.id === enrollment!.class_id) ?? null;
 				site = sites.find((s) => s.id === enrollment!.site_id) ?? null;
@@ -234,11 +239,11 @@
 				{#if auth.user?.role === 'cure' || auth.user?.role === 'directeur' || auth.user?.role === 'admin'}
 					<Button
 						variant="secondary"
-						disabled={bulletinLocked || !enrollment}
+						disabled={bulletinLocked}
 						data-testid="btn-bulletin"
 						onclick={async () => {
-							if (!enrollment || bulletinLocked) return;
-							openBlob(await api.downloadBulletin(enrollment.id));
+							if (!bulletinEnrollment || bulletinLocked) return;
+							openBlob(await api.downloadBulletin(bulletinEnrollment.id));
 						}}
 					>
 						Télécharger le bulletin

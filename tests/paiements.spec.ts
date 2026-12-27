@@ -64,13 +64,17 @@ test.describe('H. Paiements et inscription', () => {
 	}) => {
 		await login(page, COMPTES.catechiste1);
 		await gotoApp(page, '/app/ma-classe');
-		await expect(page.getByText('Grâce Hounkpatin')).toHaveCount(0);
+		await expect(page.getByRole('heading', { name: 'Ma classe' })).toBeVisible();
+		await expect(page.locator('tr[data-testid="class-row"]').first()).toBeVisible();
+		await expect(page.getByRole('table').getByText('Grâce Hounkpatin')).toHaveCount(0);
 		await logout(page);
 
 		await login(page, COMPTES.responsable1);
 		await gotoApp(page, '/app/catechumenes');
+		await expect(page.getByRole('heading', { name: 'Catéchumènes' })).toBeVisible();
+		await expect(page.getByTestId('search-input')).toBeVisible();
 		await page.getByTestId('search-input').fill('Yorou');
-		await expect(page.getByText('Isaac Yorou')).toHaveCount(0);
+		await expect(page.getByRole('main').getByText('Isaac Yorou')).toHaveCount(0);
 	});
 
 	test('H4 : le secrétaire encaisse la réinscription et l’élève réapparaît', async ({ page }) => {
